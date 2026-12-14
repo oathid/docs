@@ -4,8 +4,7 @@ This repository holds the documentation site of OathID, a customer identity serv
 a headless-first design. The site uses Hugo and the Hextra theme. It has no Node.js
 tooling: the tools are Go programs and POSIX shell scripts.
 
-Status: the site is live and public at <https://docs.oathid.dev/>. The address
-`oathid-docs.pages.dev` sends a permanent redirect (301) to this domain. Each merge to
+Status: the site is live and public at <https://docs.oathid.dev/>. Each merge to
 `main` deploys the site to Cloudflare Pages after all checks pass. The repository is
 public.
 
