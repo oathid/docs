@@ -145,10 +145,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Own cache key (tools/go.mod and tools/go.sum): the compiled packages of
+      # a11ycheck (chromedp). The tools job uses tools/go.sum only. With one
+      # shared key, the tools job saved first, and this job compiled chromedp
+      # on each run.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: tools/go.mod
-          cache-dependency-path: tools/go.sum
+          cache-dependency-path: |
+            tools/go.mod
+            tools/go.sum
+      - name: Build a11ycheck
+        run: go -C tools build -o "$RUNNER_TEMP/a11ycheck" ./cmd/a11ycheck
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: site
@@ -156,7 +164,7 @@ jobs:
       - name: Each page in the light and dark modes (IBM Equal Access, WCAG_2_2)
         env:
           CHROME_PATH: /usr/bin/google-chrome
-        run: go -C tools run ./cmd/a11ycheck -dir "$GITHUB_WORKSPACE/public" -no-sandbox
+        run: '"$RUNNER_TEMP/a11ycheck" -dir "$GITHUB_WORKSPACE/public" -no-sandbox'
 
   # The deploy to Cloudflare Pages (Direct Upload). It runs only on main, after all
   # checks pass, and only if the repository variable DOCS_DEPLOY is "true".

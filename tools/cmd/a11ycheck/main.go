@@ -135,6 +135,7 @@ func run() error {
 		}
 	}
 	results := make([]result, len(jobs))
+	start := time.Now()
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, max(1, *parallel))
 	for i, j := range jobs {
@@ -163,8 +164,8 @@ func run() error {
 			}
 		}
 	}
-	fmt.Printf("a11ycheck: %d pages, %d checks with the rule set %s of the IBM Equal Access engine %s, %d failed\n",
-		len(pages), len(jobs), policy, engineVersion, failed)
+	fmt.Printf("a11ycheck: %d pages, %d checks with the rule set %s of the IBM Equal Access engine %s, %d failed, %d in parallel, %s\n",
+		len(pages), len(jobs), policy, engineVersion, failed, max(1, *parallel), time.Since(start).Round(time.Second))
 	if failed > 0 {
 		return errors.New("the site has accessibility violations")
 	}
