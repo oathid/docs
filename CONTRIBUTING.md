@@ -57,6 +57,22 @@ and CI fail if a generated file does not agree with `upstream/`.
 - A `feat`, `fix` or `perf` commit, or a breaking change, adds an entry to the section
   "Unreleased" of [CHANGELOG.md](CHANGELOG.md) (record 0022).
 
+## Pull requests
+
+A ruleset protects `main`. It refuses direct pushes. Each change goes through a pull
+request:
+
+1. Make a branch from `main`:
+
+   ```bash
+   git switch -c docs/my-change origin/main
+   ```
+
+2. Commit with a sign-off, and push the branch.
+3. Open a pull request. CI runs the checks.
+4. When the six checks of the ruleset pass, a maintainer merges the pull request with the
+   merge method "merge". Each merge to `main` deploys the site.
+
 ## Checks before a pull request
 
 Run the checks of CI on your computer:

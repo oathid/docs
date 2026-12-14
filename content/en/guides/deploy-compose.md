@@ -19,8 +19,8 @@ only. This guide uses the release images, your own secrets and a TLS terminator.
 - A TLS terminator on the host, for example a reverse proxy or a load balancer, with a
   certificate for that name
 - An SMTP server. OathID sends the email codes through it.
-- Read access to the images in `ghcr.io/oathid`. While the repositories are private,
-  use `docker login` with a GitHub token that has the scope `read:packages`:
+- Read access to the images in `ghcr.io/oathid`. The images are private at this time.
+  Use `docker login` with a GitHub token that has the scope `read:packages`:
 
   ```bash
   docker login ghcr.io
