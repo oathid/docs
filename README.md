@@ -4,8 +4,9 @@ This repository holds the documentation site of OathID, a customer identity serv
 a headless-first design. The site uses Hugo and the Hextra theme. It has no Node.js
 tooling: the tools are Go programs and POSIX shell scripts.
 
-Status: the site builds in CI. The host is Cloudflare Pages. The deploy starts when the
-owner sets the repository variable `DOCS_DEPLOY` to `true`. The repository is private.
+Status: the site is live at <https://oathid-docs.pages.dev/>. The domain
+`docs.oathid.dev` is not connected at this time. Each merge to `main` deploys the site to Cloudflare Pages
+after all checks pass. The repository is public.
 
 ## Requirements
 
@@ -133,6 +134,22 @@ When you update Hextra, copy each new file and apply the change again.
 | `layouts/home.llms.txt`, `layouts/page.markdown.md`, `layouts/section.markdown.md` | The files for AI agents, with links to the Markdown versions |
 | `layouts/404.html` | The page has a title |
 | `assets/css/custom.css` | The brand colors, and code colors with a contrast of WCAG 2.2 level AA |
+
+## Changes to main
+
+A ruleset protects `main`. It refuses direct pushes, force pushes and the deletion of
+the branch. Each change goes through a pull request:
+
+1. Make a branch from `main`, and push it.
+2. Open a pull request. CI runs the checks.
+3. When the six checks of the ruleset pass, merge the pull request with the merge method
+   "merge".
+
+The checks of the ruleset are the CI jobs "Commit messages, DCO and tracked files", "Go tools,
+generated pages and licenses", "Build the site (hugo --minify)", "Workflow lint
+(actionlint)", "Accessibility check (WCAG 2.2 AA)" and "Link check (lychee and the files
+for agents)". The ruleset uses these names. Tell the maintainers before you rename one
+of these jobs.
 
 ## CI
 

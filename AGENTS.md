@@ -5,6 +5,10 @@ This file is for AI agents that change the code or the text of this repository. 
 
 ## Rules
 
+- Do not push to `main`. A ruleset refuses direct pushes. Make a branch, push it, and
+  open a pull request. Merge it with the merge method "merge" only after the six
+  checks of the ruleset pass. The README gives the names of the checks.
+- Do not rename a CI job without the maintainers. The ruleset uses the job names.
 - Do not change the files in `upstream/` or `generated/` by hand. Change the source in
   `oathid/oathid` or `oathid/sdk-node`, then run `scripts/sync.sh -version vX.Y`.
 - Do not change `config/_default/versions.toml` or the versions block of
