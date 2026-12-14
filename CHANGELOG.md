@@ -28,6 +28,8 @@ The format obeys [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
   Markdown.
 - `AGENTS.md`: the rules of the repository for AI agents that change it.
 - CI: the commit check, the build and the link check with lychee.
+- The deploy to Cloudflare Pages, on `main` after all checks pass. The repository
+  variable `DOCS_DEPLOY` turns it on.
 - The accessibility check of CI. It uses the rule set `WCAG_2_2` of the IBM Equal
   Access engine, in the light and dark modes.
 

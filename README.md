@@ -4,8 +4,8 @@ This repository holds the documentation site of OathID, a customer identity serv
 a headless-first design. The site uses Hugo and the Hextra theme. It has no Node.js
 tooling: the tools are Go programs and POSIX shell scripts.
 
-Status: the site builds in CI. The owner has not selected the domain, thus the deploy
-is off. The repository is private.
+Status: the site builds in CI. The host is Cloudflare Pages. The deploy starts when the
+owner sets the repository variable `DOCS_DEPLOY` to `true`. The repository is private.
 
 ## Requirements
 
@@ -144,14 +144,23 @@ When you update Hextra, copy each new file and apply the change again.
 | Build the site | `hugo --minify`. The site goes up as the artifact `site`. |
 | Link check | lychee on the artifact: the internal links and the anchors. Also the links of the files for AI agents. |
 | Accessibility check | `a11ycheck` on each page, in the light and dark modes, with the rule set `WCAG_2_2` of the IBM Equal Access engine |
-| Deploy | Off |
+| Deploy to Cloudflare Pages | On `main` only, after all checks pass, if `DOCS_DEPLOY` is `true`. wrangler, a Node.js tool, runs only in this job. |
 
-Two repository variables control the build and the deploy:
+These repository variables and secrets control the build and the deploy:
 
-| Variable | Function |
-|---|---|
-| `DOCS_BASE_URL` | The base URL of the site, for example `https://docs.example.com/`. Without it, the build uses `http://localhost:1313/`. |
-| `DOCS_DEPLOY` | Set it to `true` to start the deploy job. First, add the steps of the host to the job. |
+| Name | Kind | Function |
+|---|---|---|
+| `DOCS_BASE_URL` | Variable | The base URL of the site, for example `https://docs.oathid.dev/`. Without it, the build uses `http://localhost:1313/`. |
+| `DOCS_DEPLOY` | Variable | Set it to `true` to start the deploy job. |
+| `CLOUDFLARE_ACCOUNT_ID` | Variable | The ID of the Cloudflare account |
+| `CLOUDFLARE_PAGES_PROJECT` | Variable | The name of the Pages project. The default is `oathid-docs`. |
+| `CLOUDFLARE_API_TOKEN` | Secret | An API token with the permission "Cloudflare Pages: Edit" for the account |
+
+To deploy without a new commit, start the workflow by hand:
+
+```bash
+gh workflow run CI --repo oathid/docs --ref main
+```
 
 ## Languages
 
