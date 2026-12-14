@@ -1,0 +1,8 @@
+# The languages of the site. English is the first language (record 0020). To add
+# a language, add a table here, the folder content/<lang>/, the file
+# i18n/<lang>.yaml and a content mount in module.toml.
+[en]
+label = "English"
+locale = "en"
+weight = 1
+title = "OathID"

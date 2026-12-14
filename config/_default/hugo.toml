@@ -1,0 +1,36 @@
+# The configuration of the OathID documentation site. The files in this folder
+# merge into one configuration. CI gives the base URL with --baseURL, from the
+# repository variable DOCS_BASE_URL, because the domain is not decided.
+baseURL = "http://localhost:1313/"
+title = "OathID"
+enableRobotsTXT = true
+enableEmoji = false
+
+# English is the first language (record 0020). Each language has its texts in
+# content/<lang>/ and its interface texts in i18n/<lang>.yaml.
+defaultContentLanguage = "en"
+defaultContentLanguageInSubdir = false
+
+[markup.goldmark.renderer]
+unsafe = false
+
+[markup.goldmark.parser.attribute]
+title = true
+block = true
+
+[markup.highlight]
+noClasses = false
+
+[markup.tableOfContents]
+startLevel = 2
+endLevel = 3
+
+[outputs]
+home = ["html"]
+section = ["html"]
+page = ["html"]
+
+[taxonomies]
+
+[sitemap]
+changeFreq = "weekly"

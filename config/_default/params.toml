@@ -1,0 +1,46 @@
+# The parameters of the Hextra theme and of the OathID layouts.
+description = "OathID is a customer identity server with a headless-first design. These are its user docs."
+
+[navbar]
+displayTitle = false
+displayLogo = true
+[navbar.logo]
+path = "images/oathid-lockup.svg"
+dark = "images/oathid-lockup-reverse.svg"
+width = 87
+height = 28
+
+[page]
+width = "wide"
+
+[theme]
+default = "system"
+displayToggle = true
+
+[footer]
+enable = true
+displayCopyright = true
+displayPoweredBy = false
+
+[editURL]
+enable = true
+base = "https://github.com/oathid/docs/edit/main/content/en"
+
+[search]
+enable = true
+type = "flexsearch"
+[search.flexsearch]
+index = "content"
+tokenize = "forward"
+# The FlexSearch release that Hugo gets at build time (Apache-2.0). Hugo
+# serves the file from the site with SRI. The browser does not use a CDN.
+version = "0.8.143"
+
+[highlight.copy]
+enable = true
+display = "hover"
+
+[toc]
+displayTags = false
+
+[blog]

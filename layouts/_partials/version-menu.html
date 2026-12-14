@@ -1,0 +1,29 @@
+{{- /*
+  The version of the docs. Each folder upstream/vX.Y is one version (Hugo
+  versions dimension). With more than one version, a disclosure menu without
+  JavaScript links to the same page in each version, else to the home page of
+  that version.
+*/ -}}
+{{- $page := . -}}
+{{- $sites := where hugo.Sites "Language.Lang" site.Language.Lang -}}
+{{- if gt (len $sites) 1 -}}
+  <details class="oathid-version-menu">
+    <summary><span class="oathid-sr-only">{{ T "changeVersion" }}: </span>{{ site.Version.Name }}</summary>
+    <ul>
+      {{- range $sites -}}
+        {{- $name := .Version.Name -}}
+        {{- $link := .Home.RelPermalink -}}
+        {{- range $page.Rotate "version" -}}
+          {{- if eq .Site.Version.Name $name -}}{{- $link = .RelPermalink -}}{{- end -}}
+        {{- end -}}
+        <li>
+          <a href="{{ $link }}"{{ if eq $name site.Version.Name }} aria-current="page"{{ end }}>
+            {{- $name -}}{{- if .Version.IsDefault }} ({{ T "currentVersion" }}){{ end -}}
+          </a>
+        </li>
+      {{- end -}}
+    </ul>
+  </details>
+{{- else -}}
+  <span class="oathid-version"><span class="oathid-sr-only">{{ T "versionLabel" }} </span>{{ site.Version.Name }}</span>
+{{- end -}}

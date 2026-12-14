@@ -1,0 +1,10 @@
+# The interface texts of the OathID layouts. Hextra gives the other texts.
+copyright: "Copyright © 2026 The OathID Authors. The documentation uses the CC-BY-4.0 license, and the code uses the Apache-2.0 license."
+openapiDownload: "Download the OpenAPI document:"
+sourceNote: "This page comes from"
+sourceLicense: "License of the source:"
+versionLabel: "Version"
+changeVersion: "Change the version"
+currentVersion: "current"
+sidebarLabel: "Documentation"
+pageNotFound: "Page not found"

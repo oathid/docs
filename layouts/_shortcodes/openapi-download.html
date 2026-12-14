@@ -1,0 +1,7 @@
+{{- /* Gives a download link to an OpenAPI document of the page bundle. docsync copies the document into the bundle. */ -}}
+{{- $file := .Get "file" -}}
+{{- with .Page.Resources.Get $file -}}
+  <p>{{ T "openapiDownload" }} <a href="{{ .RelPermalink }}" download>{{ $file }}</a></p>
+{{- else -}}
+  {{- errorf "openapi-download: %q is not a resource of %s" $file $.Page.File.Path -}}
+{{- end -}}

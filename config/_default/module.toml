@@ -1,0 +1,36 @@
+# The Hugo modules and mounts of the site. Hextra is pinned in go.mod and go.sum.
+
+[hugoVersion]
+min = "0.172.0"
+extended = false
+
+[[imports]]
+path = "github.com/imfing/hextra"
+
+# The written pages, for all versions.
+[[mounts]]
+source = "content/en"
+target = "content"
+[mounts.sites.matrix]
+languages = ["en"]
+versions = ["**"]
+
+# The release notes, for all versions.
+[[mounts]]
+source = "generated/shared"
+target = "content"
+[mounts.sites.matrix]
+languages = ["en"]
+versions = ["**"]
+
+# The copied and generated pages of each version.
+# BEGIN versions (docsync generate writes this block. Do not change it by hand.)
+
+[[mounts]]
+source = "generated/v0.1"
+target = "content"
+[mounts.sites.matrix]
+languages = ["en"]
+versions = ["v0.1"]
+
+# END versions

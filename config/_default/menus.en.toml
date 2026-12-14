@@ -1,0 +1,33 @@
+# The menu in the navigation bar.
+[[main]]
+name = "Get started"
+pageRef = "/get-started"
+weight = 1
+
+[[main]]
+name = "Guides"
+pageRef = "/guides"
+weight = 2
+
+[[main]]
+name = "Reference"
+pageRef = "/reference"
+weight = 3
+
+[[main]]
+name = "Release notes"
+pageRef = "/release-notes"
+weight = 4
+
+[[main]]
+name = "Search"
+weight = 5
+[main.params]
+type = "search"
+
+[[main]]
+name = "Theme"
+weight = 6
+[main.params]
+type = "theme-toggle"
+label = false

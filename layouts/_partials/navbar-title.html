@@ -1,0 +1,19 @@
+{{- /*
+  OathID: the logo of the navigation bar, and the version of the docs. Based on
+  layouts/_partials/navbar-title.html of Hextra v0.13.0 (MIT). The two images have
+  the alternative text "OathID". CSS hides one of them, thus a screen reader reads
+  only one.
+*/ -}}
+{{- $logoPath := .Site.Params.navbar.logo.path | default "images/logo.svg" -}}
+{{- $logoLink := .Site.Params.navbar.logo.link | default .Site.Home.RelPermalink -}}
+{{- $logoWidth := .Site.Params.navbar.logo.width | default "20" -}}
+{{- $logoHeight := .Site.Params.navbar.logo.height | default "20" -}}
+{{- $logoDarkPath := .Site.Params.navbar.logo.dark | default $logoPath -}}
+
+<div class="hx:flex hx:items-center hx:gap-3 hx:ltr:mr-auto hx:rtl:ml-auto">
+  <a class="hx:flex hx:items-center hx:hover:opacity-75" href="{{ $logoLink }}">
+    <img class="hx:block hx:dark:hidden" src="{{ $logoPath | relURL }}" alt="{{ .Site.Title }}" height="{{ $logoHeight }}" width="{{ $logoWidth }}" />
+    <img class="hx:hidden hx:dark:block" src="{{ $logoDarkPath | relURL }}" alt="{{ .Site.Title }}" height="{{ $logoHeight }}" width="{{ $logoWidth }}" />
+  </a>
+  {{- partial "version-menu.html" . -}}
+</div>

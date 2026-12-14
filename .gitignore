@@ -1,0 +1,11 @@
+# Hugo output and caches
+/public/
+/resources/_gen/
+.hugo_build.lock
+
+# Local files
+.DS_Store
+*.swp
+
+# Design documents are never tracked (record 0012).
+.docs/

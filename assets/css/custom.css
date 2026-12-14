@@ -1,0 +1,240 @@
+/*
+ * The OathID brand on the Hextra theme. The primary color is the teal of the logo.
+ * The lightness values give a contrast of WCAG 2.2 level AA (4.5:1 or more) for
+ * links: 5.1:1 on white in the light mode, and 9.6:1 on #111 in the dark mode.
+ */
+:root {
+  --primary-hue: 173deg;
+  --primary-saturation: 80%;
+  --primary-lightness: 30%;
+}
+
+html.dark {
+  --primary-lightness: 50%;
+}
+
+.oathid-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.oathid-version,
+.oathid-version-menu summary {
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  padding-inline: 0.5rem;
+  border: 1px solid #6b7280;
+  border-radius: 9999px;
+  color: #374151;
+}
+
+html.dark .oathid-version,
+html.dark .oathid-version-menu summary {
+  color: #e5e7eb;
+  border-color: #9ca3af;
+}
+
+.oathid-version-menu {
+  position: relative;
+}
+
+.oathid-version-menu summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.oathid-version-menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.oathid-version-menu summary::after {
+  content: " ▾";
+}
+
+.oathid-version-menu ul {
+  position: absolute;
+  inset-inline-start: 0;
+  z-index: 30;
+  margin-top: 0.25rem;
+  padding: 0.25rem;
+  min-width: 10rem;
+  background: #fff;
+  border: 1px solid #d1d5db;
+  border-radius: 0.5rem;
+  list-style: none;
+}
+
+html.dark .oathid-version-menu ul {
+  background: #171717;
+  border-color: #404040;
+}
+
+.oathid-version-menu a {
+  display: block;
+  padding: 0.25rem 0.75rem;
+  border-radius: 0.25rem;
+  font-size: 0.875rem;
+}
+
+.oathid-version-menu a[aria-current="page"] {
+  font-weight: 600;
+}
+
+.oathid-source {
+  margin-top: 3rem;
+  font-size: 0.875rem;
+  color: #4b5563;
+}
+
+html.dark .oathid-source {
+  color: #d1d5db;
+}
+
+.oathid-source a {
+  text-decoration: underline;
+}
+
+@media (forced-colors: active) {
+  .oathid-version,
+  .oathid-version-menu summary {
+    border-color: CanvasText;
+  }
+}
+
+/*
+ * The primary button of the home page has white text. In the dark mode, the primary
+ * color is bright, thus the text is dark: 9.9:1 on the button.
+ */
+html.dark .hx\:bg-primary-600.hx\:text-white {
+  color: #0b1220;
+}
+
+
+/*
+ * The colors of the code blocks. These rules replace the text colors of the syntax
+ * highlight of Hextra that have a contrast of less than 4.7:1 on the background of a
+ * code block (#f3f8f7 in the light mode, #1e2826 in the dark mode). WCAG 2.2
+ * level AA asks for 4.5:1. The light rules apply only in the light mode.
+ * tools/cmd/a11ycheck examines the result.
+ */
+html:not(.dark) .highlight .chroma .na {
+  color: #007b7b;
+}
+
+html:not(.dark) .highlight .chroma .nb {
+  color: #00779f;
+}
+
+html:not(.dark) .highlight .chroma .bp {
+  color: #6e6e6e;
+}
+
+html:not(.dark) .highlight .chroma .no {
+  color: #007b7b;
+}
+
+html:not(.dark) .highlight .chroma .nv,
+html:not(.dark) .highlight .chroma .vc,
+html:not(.dark) .highlight .chroma .vg,
+html:not(.dark) .highlight .chroma .vi {
+  color: #007b7b;
+}
+
+html:not(.dark) .highlight .chroma .s,
+html:not(.dark) .highlight .chroma .sa,
+html:not(.dark) .highlight .chroma .sb,
+html:not(.dark) .highlight .chroma .sc,
+html:not(.dark) .highlight .chroma .dl,
+html:not(.dark) .highlight .chroma .sd,
+html:not(.dark) .highlight .chroma .s2,
+html:not(.dark) .highlight .chroma .se,
+html:not(.dark) .highlight .chroma .sh,
+html:not(.dark) .highlight .chroma .si,
+html:not(.dark) .highlight .chroma .sx {
+  color: #d81143;
+}
+
+html:not(.dark) .highlight .chroma .sr {
+  color: #007f20;
+}
+
+html:not(.dark) .highlight .chroma .s1 {
+  color: #d81143;
+}
+
+html:not(.dark) .highlight .chroma .m,
+html:not(.dark) .highlight .chroma .mb,
+html:not(.dark) .highlight .chroma .mf,
+html:not(.dark) .highlight .chroma .mh,
+html:not(.dark) .highlight .chroma .mi,
+html:not(.dark) .highlight .chroma .il,
+html:not(.dark) .highlight .chroma .mo {
+  color: #007a7a;
+}
+
+html:not(.dark) .highlight .chroma .c,
+html:not(.dark) .highlight .chroma .ch,
+html:not(.dark) .highlight .chroma .cm,
+html:not(.dark) .highlight .chroma .c1 {
+  color: #6d6d5d;
+}
+
+html:not(.dark) .highlight .chroma .cs,
+html:not(.dark) .highlight .chroma .cp,
+html:not(.dark) .highlight .chroma .cpf {
+  color: #6e6e6e;
+}
+
+html:not(.dark) .highlight .chroma .gh {
+  color: #6e6e6e;
+}
+
+html:not(.dark) .highlight .chroma .go {
+  color: #6e6e6e;
+}
+
+html:not(.dark) .highlight .chroma .gu {
+  color: #6d6d6d;
+}
+
+html:not(.dark) .highlight .chroma .w {
+  color: #6e6e6e;
+}
+
+.dark .highlight .chroma .err {
+  color: #f85a53;
+}
+
+.dark .highlight .chroma .w {
+  color: #8b929c;
+}
+
+/* The dark mode has no rule for these classes, thus the light color applied. These rules
+   give a color with a contrast of 4.7:1 or more on the dark code block. */
+.dark .highlight .chroma .na {
+  color: #00a4a4;
+}
+
+.dark .highlight .chroma .nb {
+  color: #009dd2;
+}
+
+.dark .highlight .chroma .vc {
+  color: #00a4a4;
+}
+
+.dark .highlight .chroma .vg {
+  color: #00a4a4;
+}
+
+.dark .highlight .chroma .vi {
+  color: #00a4a4;
+}
