@@ -1,0 +1,31 @@
+# Dependabot opens pull requests for new versions of the dependencies: the
+# actions, the Go modules of tools/ and the Hugo modules (the theme). Commit
+# messages obey Conventional Commits: "build(deps): ..." for the modules and
+# "ci(deps): ..." for the actions. A build or ci commit needs no changelog
+# entry (record 0022).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      github-actions:
+        patterns: ["*"]
+  - package-ecosystem: gomod
+    directory: /tools
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build
+      include: scope
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build
+      include: scope

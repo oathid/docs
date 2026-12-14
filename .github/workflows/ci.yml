@@ -1,0 +1,167 @@
+# CI of oathid/docs. The repository has a Hugo site and Go tools. The checks use
+# Go tools, POSIX shell and pinned Docker images. All actions have a pinned
+# commit SHA. The site goes up as the artifact "site". The deploy job is off
+# until the owner selects a host: set the repository variable DOCS_DEPLOY to
+# "true" and add the steps of the host.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  HUGO_VERSION: 0.172.2
+  HUGO_SHA256: 8f27e562529248dad36756f6f21a9b9564bf0bfa0e6e1c7157c35c8469e32980
+  LYCHEE_IMAGE: lycheeverse/lychee:0.24.2@sha256:e2d19e57cf6ab037026f20b8e449a1f30d9d7f81eef4194763aab2eab20bd28d
+
+jobs:
+  commits:
+    name: Commit messages, DCO and tracked files
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Conventional Commits and DCO sign-off of each commit
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: scripts/hooks/check-commit-range.sh "$BASE_SHA" "$HEAD_SHA"
+      - name: Changelog entries (record 0022)
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: scripts/release/changelog.sh check "$BASE_SHA" "$HEAD_SHA"
+      - name: Tests of the changelog script
+        run: scripts/release/changelog_test.sh
+      - name: No JavaScript files
+        run: scripts/hooks/no-js-files.sh
+      - name: No design documents
+        run: |
+          # shellcheck disable=SC2046 # One argument for each tracked file.
+          scripts/hooks/no-design-docs.sh $(git ls-files)
+
+  workflows:
+    name: Workflow lint (actionlint)
+    needs: commits
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run actionlint
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color
+
+  tools:
+    name: Go tools, generated pages and licenses
+    needs: commits
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: tools/go.mod
+          cache-dependency-path: tools/go.sum
+      - name: go vet, tests and the check of the generated pages
+        run: scripts/hooks/go-checks.sh
+      - name: License scan (CNCF allowlist)
+        run: scripts/hooks/license-scan.sh
+
+  build:
+    name: Build the site (hugo --minify)
+    needs: commits
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Hugo uses Go to get its modules (the theme).
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Install Hugo
+        run: |
+          archive="hugo_${HUGO_VERSION}_linux-amd64.tar.gz"
+          curl -sSfL -o "$RUNNER_TEMP/$archive" "https://github.com/gohugoio/hugo/releases/download/v${HUGO_VERSION}/${archive}"
+          echo "${HUGO_SHA256}  $RUNNER_TEMP/$archive" | sha256sum --check --strict
+          mkdir -p "$RUNNER_TEMP/hugo"
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/hugo" hugo
+          echo "$RUNNER_TEMP/hugo" >> "$GITHUB_PATH"
+      - name: Build
+        env:
+          # The domain is not decided. The repository variable gives the base URL.
+          BASE_URL: ${{ vars.DOCS_BASE_URL || 'http://localhost:1313/' }}
+        run: |
+          hugo version
+          hugo --minify --baseURL "$BASE_URL"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site
+          path: public/
+          if-no-files-found: error
+          retention-days: 14
+
+  links:
+    name: Link check (lychee)
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+          path: public
+      - name: Internal links and anchors
+        run: >-
+          docker run --rm -v "$PWD/public:/site:ro" -w /site "$LYCHEE_IMAGE"
+          --offline --include-fragments --root-dir /site --index-files index.html
+          --no-progress '**/*.html'
+
+  a11y:
+    name: Accessibility check (WCAG 2.2 AA)
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: tools/go.mod
+          cache-dependency-path: tools/go.sum
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+          path: public
+      - name: Each page in the light and dark modes (IBM Equal Access, WCAG_2_2)
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: go -C tools run ./cmd/a11ycheck -dir "$GITHUB_WORKSPACE/public" -no-sandbox
+
+  deploy:
+    name: Deploy (off until the owner selects a host)
+    needs: [tools, links, a11y, workflows]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DOCS_DEPLOY == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+          path: public
+      - name: Deploy the site
+        run: |
+          echo "::error::No host is configured. Add the deploy steps of the selected host to this job."
+          exit 1

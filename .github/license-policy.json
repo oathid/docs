@@ -1,0 +1,27 @@
+{
+  "description": "License policy of the oathid/docs repository. Dependencies use only licenses on the CNCF allowlist. The project rule is stricter: Apache-2.0, MIT, BSD and ISC. scripts/hooks/license-scan.sh enforces the Go modules of tools/ and the Hugo modules in the hooks and in CI. The tools in 'components' are not linked into the site or the Go programs. The table records their licenses.",
+  "sources": [
+    "https://github.com/cncf/foundation/blob/main/policies-guidance/allowed-third-party-license-policy.md",
+    "https://github.com/cncf/foundation/blob/main/license-exceptions/CNCF-licensing-exceptions.csv"
+  ],
+  "allowed": [
+    "Apache-2.0",
+    "MIT",
+    "MIT-0",
+    "BSD-2-Clause",
+    "BSD-2-Clause-FreeBSD",
+    "BSD-3-Clause",
+    "0BSD",
+    "ISC"
+  ],
+  "exceptions": [],
+  "components": [
+    {"name": "Hextra", "module": "github.com/imfing/hextra", "version": "v0.13.0", "license": "MIT", "use": "Hugo module: the theme of the site"},
+    {"name": "FlexSearch", "version": "0.8.143", "license": "Apache-2.0", "use": "Hugo gets it at build time. The site serves it for the search."},
+    {"name": "Hugo", "version": "0.172.2", "license": "Apache-2.0", "use": "Build tool"},
+    {"name": "accessibility-checker-engine (IBM Equal Access)", "version": "4.0.36", "license": "Apache-2.0", "use": "CI only: ace.js, the rules of the accessibility check"},
+    {"name": "lychee", "version": "0.24.2", "license": "Apache-2.0 OR MIT", "use": "CI only: the link check (Docker image)"},
+    {"name": "actionlint", "version": "1.7.12", "license": "MIT", "use": "CI only: the lint of the workflows (Docker image)"},
+    {"name": "lefthook", "version": "v2.3.2", "license": "MIT", "use": "Go tool: the git hooks"}
+  ]
+}
