@@ -19,12 +19,15 @@ only. This guide uses the release images, your own secrets and a TLS terminator.
 - A TLS terminator on the host, for example a reverse proxy or a load balancer, with a
   certificate for that name
 - An SMTP server. OathID sends the email codes through it.
-- Read access to the images in `ghcr.io/oathid`. The images are private at this time.
-  Use `docker login` with a GitHub token that has the scope `read:packages`:
+- Access to one of the two registries of the images. The images are public, and they
+  have the same digests and tags in the two registries:
+  - GitHub Container Registry: `ghcr.io/oathid/oathid`, `ghcr.io/oathid/account-ui` and
+    `ghcr.io/oathid/admin-ui`
+  - Docker Hub: `docker.io/oathid/oathid`, `docker.io/oathid/account-ui` and
+    `docker.io/oathid/admin-ui`
 
-  ```bash
-  docker login ghcr.io
-  ```
+  The examples in this guide use `ghcr.io`. To use Docker Hub, replace `ghcr.io/oathid`
+  with `docker.io/oathid` in the image names.
 
 ## The parts of the stack
 
@@ -35,6 +38,9 @@ only. This guide uses the release images, your own secrets and a TLS terminator.
 | `oathid` | `ghcr.io/oathid/oathid` | The server. The public listener is on port 8080, and the admin listener is on port 8081. |
 | `account-ui` | `ghcr.io/oathid/account-ui` | The account app, and a proxy for the API paths `/v1`, `/oauth2`, `/.well-known` and `/health`. It is the public edge, on port 8000. |
 | `admin-ui` | `ghcr.io/oathid/admin-ui` | The admin app, and a proxy for the Admin API `/admin/v1`. It is for the private network only, on port 8001. |
+
+Each release signs its images with cosign in the two registries. Examine the signatures
+before you deploy, as `docs/how-to/verify-signatures.md` in each repository tells.
 
 The server and the UIs have separate version numbers. The
 [release notes](/release-notes/_index.md) give the changes of each release.

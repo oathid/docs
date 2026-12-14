@@ -20,9 +20,24 @@ come from.
 
 ## Install
 
-Each release of the SDK publishes the three packages to GitHub Packages, at
-`https://npm.pkg.github.com`. The package manager must have the registry of the scope
-`@oathid`, and a token with the scope `read:packages`.
+Each release of the SDK publishes the three packages to npmjs.com and to GitHub
+Packages. On npmjs.com, the packages are public, and a token is not necessary:
+
+```bash
+npm install @oathid/flow @oathid/theme
+```
+
+Each version that the release workflow publishes to npmjs.com has a provenance
+attestation. To examine the attestations of the installed packages, run this command:
+
+```bash
+npm audit signatures
+```
+
+### Install from GitHub Packages
+
+For GitHub Packages, at `https://npm.pkg.github.com`, the package manager must have the
+registry of the scope `@oathid`, and a token with the scope `read:packages`.
 
 For npm, add these lines to `.npmrc`:
 
@@ -40,11 +55,7 @@ npmScopes:
     npmAuthToken: "${GITHUB_TOKEN}"
 ```
 
-Then install the packages of your app, for example:
-
-```bash
-npm install @oathid/flow @oathid/theme
-```
+Then install the packages of your app with the same `npm install` command.
 
 ## Select a package
 
