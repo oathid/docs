@@ -1,0 +1,29 @@
+# Changelog
+
+This file gives all notable changes of the OathID documentation site.
+
+The format obeys [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/). Each
+`feat`, `fix` or `perf` commit, and each breaking change, adds an entry in the section
+"Unreleased". The site has no releases at this time.
+
+## [Unreleased]
+
+### Added
+
+- The documentation site with Hugo 0.172 and the Hextra theme v0.13.0: the OathID
+  logo, light and dark modes, search, and English as the first language.
+- `docsync`: it copies the user docs, the error pages and the OpenAPI documents from
+  the code repositories. It also copies the package READMEs and the changelogs. Then it
+  makes the pages from them. The API reference comes from the OpenAPI documents.
+- Versions of the docs: one version for each supported server line, with a version
+  menu and a search index for each version.
+- The written guides: deploy with Docker Compose, tenants and clients, theming and
+  translations.
+- The written reference and concepts: the configuration, the architecture, the
+  security model and the risk engine. Also the pages of the SDK for Node.js and of
+  contributions.
+- CI: the commit check, the build and the link check with lychee.
+- The accessibility check of CI. It uses the rule set `WCAG_2_2` of the IBM Equal
+  Access engine, in the light and dark modes.
+
+[Unreleased]: https://github.com/oathid/docs/commits/main
