@@ -1,0 +1,257 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestAnchorAndHumanize(t *testing.T) {
+	for in, want := range map[string]string{
+		"startFlow":               "start-flow",
+		"StartFlowRequest":        "start-flow-request",
+		"APIKeyCreate":            "api-key-create",
+		"oathid.identity.created": "oathid-identity-created",
+		"before_registration":     "before-registration",
+	} {
+		if got := anchor(in); got != want {
+			t.Errorf("anchor(%q) = %q, want %q", in, got, want)
+		}
+	}
+	for in, want := range map[string]string{
+		"flows":            "Flows",
+		"flow-definitions": "Flow definitions",
+		"api-keys":         "API keys",
+	} {
+		if got := humanize(in); got != want {
+			t.Errorf("humanize(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestRewriteDest(t *testing.T) {
+	s := source{Key: "oathid", Repository: "oathid/oathid", Ref: "v0.1.0"}
+	tests := []struct{ from, dest, want string }{
+		{"docs/how-to/observability.md", "quickstart.md", "/get-started/quickstart.md"},
+		{"docs/how-to/observability.md", "quickstart.md#2-start-the-stack", "/get-started/quickstart.md#2-start-the-stack"},
+		{"docs/errors/README.md", "rate_limited.md", "/errors/rate_limited.md"},
+		{"docs/how-to/quickstart.md", "../../api/openapi", "/reference/_index.md"},
+		{"docs/how-to/quickstart.md", "../../deploy/compose.yaml", "https://github.com/oathid/oathid/blob/v0.1.0/deploy/compose.yaml"},
+		{"docs/how-to/quickstart.md", "https://example.com/a.md", "https://example.com/a.md"},
+		{"docs/how-to/quickstart.md", "#troubleshooting", "#troubleshooting"},
+	}
+	for _, tt := range tests {
+		if got := rewriteDest(tt.dest, s, tt.from); got != tt.want {
+			t.Errorf("rewriteDest(%q from %s) = %q, want %q", tt.dest, tt.from, got, tt.want)
+		}
+	}
+}
+
+func TestRewriteLinksKeepsCode(t *testing.T) {
+	s := source{Key: "oathid", Repository: "oathid/oathid", Ref: "main"}
+	body := "See [the guide](quickstart.md) and `[x](quickstart.md)`.\n\n```md\n[y](quickstart.md)\n```\n"
+	got := rewriteLinks(body, s, "docs/how-to/observability.md", upstreamFolder{})
+	want := "See [the guide](/get-started/quickstart.md) and `[x](quickstart.md)`.\n\n```md\n[y](quickstart.md)\n```\n"
+	if got != want {
+		t.Errorf("rewriteLinks:\n got %q\nwant %q", got, want)
+	}
+}
+
+func TestSplitTitle(t *testing.T) {
+	title, body, err := splitTitle([]byte("\n# Quickstart: the first sign-in\n\nText.\n"))
+	if err != nil || title != "Quickstart: the first sign-in" || body != "Text.\n" {
+		t.Errorf("splitTitle = %q, %q, %v", title, body, err)
+	}
+	if _, _, err := splitTitle([]byte("Text without a heading\n")); err == nil {
+		t.Error("splitTitle accepted a file without a level 1 heading")
+	}
+}
+
+func TestDropEmptyUnreleased(t *testing.T) {
+	in := "Intro.\n\n## [Unreleased]\n\n## [0.1.0] - 2026-12-13\n\n- Item\n\n[Unreleased]: https://x/compare/v0.1.0...HEAD\n[0.1.0]: https://x/releases/tag/v0.1.0\n"
+	got := dropEmptyUnreleased(in)
+	if strings.Contains(got, "Unreleased") {
+		t.Errorf("the empty section stays:\n%s", got)
+	}
+	kept := "## [Unreleased]\n\n### Added\n\n- New\n\n## [0.1.0] - 2026-12-13\n\n[Unreleased]: https://x\n"
+	if got := dropEmptyUnreleased(kept); got != kept {
+		t.Errorf("a section with entries changed:\n%s", got)
+	}
+}
+
+func TestErrorTableOrder(t *testing.T) {
+	order := errorTableOrder([]byte("| Code |\n|---|\n| [`invalid_request`](invalid_request.md) | 400 |\n| [`rate_limited`](rate_limited.md) | 429 |\n"))
+	if order["invalid_request"] != 0 || order["rate_limited"] != 1 {
+		t.Errorf("errorTableOrder = %v", order)
+	}
+}
+
+const testSpec = `openapi: 3.1.0
+info:
+  title: OathID Flow API
+  version: 0.1.0
+  summary: The test API.
+tags:
+  - name: flows
+    description: Start flows.
+paths:
+  /v1/flows:
+    post:
+      tags: [flows]
+      operationId: startFlow
+      summary: Start a flow
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartFlowRequest'
+      responses:
+        '201':
+          description: The flow started.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Flow'
+components:
+  parameters:
+    Key:
+      name: Idempotency-Key
+      in: header
+      schema:
+        type: string
+  schemas:
+    StartFlowRequest:
+      type: object
+      required: [type]
+      properties:
+        type:
+          type: string
+          enum: [sign_in, registration]
+        mode:
+          allOf:
+            - $ref: '#/components/schemas/Mode'
+          default: browser
+    Mode:
+      type: string
+      enum: [browser, native]
+    Flow:
+      type: object
+      properties:
+        id:
+          type: string
+        return_to:
+          type: [string, 'null']
+          format: uri
+`
+
+func TestRenderSpec(t *testing.T) {
+	pages, err := renderSpec("flow", "reference/flow-api", []byte(testSpec), source{Repository: "oathid/oathid", Ref: "main", Commit: "abc1234def"}, "api/openapi/flow.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"_index.md", "flows.md", "types.md"} {
+		if _, ok := pages[name]; !ok {
+			t.Fatalf("no page %s", name)
+		}
+	}
+	flows := string(pages["flows.md"])
+	for _, want := range []string{
+		`title: "Flows"`,
+		"## Start a flow {#start-flow}",
+		"`POST /v1/flows`",
+		"Authentication: none.",
+		"| `Idempotency-Key` | header | string | No |",
+		"Schema: [StartFlowRequest](types.md#type-start-flow-request).",
+		"| `type` | string | Yes | Values: `sign_in`, `registration`. |",
+		"| `mode` | [Mode](types.md#type-mode) | No | Default: `browser`. |",
+		"| `201` | The flow started. | [Flow](types.md#type-flow) (`application/json`) |",
+	} {
+		if !strings.Contains(flows, want) {
+			t.Errorf("flows.md has no %q:\n%s", want, flows)
+		}
+	}
+	types := string(pages["types.md"])
+	if !strings.Contains(types, "| `return_to` | string (uri) or null | No |") {
+		t.Errorf("types.md has no nullable type:\n%s", types)
+	}
+	index := string(pages["_index.md"])
+	if !strings.Contains(index, `{{< openapi-download file="flow.yaml" >}}`) || !strings.Contains(index, "[Start a flow](flows.md#start-flow)") {
+		t.Errorf("_index.md:\n%s", index)
+	}
+}
+
+func TestRenderSpecRefusesTypesTag(t *testing.T) {
+	spec := strings.Replace(testSpec, "tags: [flows]", "tags: [types]", 1)
+	if _, err := renderSpec("flow", "reference/flow-api", []byte(spec), source{}, "api/openapi/flow.yaml"); err == nil {
+		t.Error("a tag named types gave no error")
+	}
+}
+
+func TestVersionOrderAndConfig(t *testing.T) {
+	if !versionLess("v0.9", "v0.10") || versionLess("v1.0", "v0.10") {
+		t.Error("versionLess does not compare numbers")
+	}
+	cfg := string(versionsConfig([]string{"v0.10", "v0.9"}))
+	if !strings.Contains(cfg, "[\"v0.10\"]\nweight = 1") || !strings.Contains(cfg, "[\"v0.9\"]\nweight = 2") {
+		t.Errorf("versionsConfig:\n%s", cfg)
+	}
+	out, err := replaceBlock([]byte("a\n"+beginVersions+"\nold\n"+endVersions+"\nb\n"), "new")
+	if err != nil || string(out) != "a\n"+beginVersions+"\nnew\n"+endVersions+"\nb\n" {
+		t.Errorf("replaceBlock = %q, %v", out, err)
+	}
+}
+
+// TestGenerateAndCheck makes a small repository, generates it and finds a hand edit.
+func TestGenerateAndCheck(t *testing.T) {
+	root := t.TempDir()
+	write := func(p, s string) {
+		t.Helper()
+		full := filepath.Join(root, filepath.FromSlash(p))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(s), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(moduleFile, "x = 1\n"+beginVersions+"\n"+endVersions+"\n")
+	write("upstream/v0.1/SOURCE", "sources:\n  - key: oathid\n    repository: oathid/oathid\n    ref: main\n    commit: abc\n    license: Apache-2.0\n    files: [docs/how-to/quickstart.md, api/openapi/flow.yaml]\n  - key: sdk-node\n    repository: oathid/sdk-node\n    ref: v0.2.0\n    commit: def\n    license: Apache-2.0\n    files: [packages/flow/README.md]\n")
+	write("upstream/v0.1/oathid/docs/how-to/quickstart.md", "# Quickstart\n\nText.\n")
+	write("upstream/v0.1/oathid/api/openapi/flow.yaml", testSpec)
+	write("upstream/v0.1/sdk-node/packages/flow/README.md", "# @oathid/flow\n\nText.\n")
+	write("upstream/shared/SOURCE", "sources:\n  - key: oathid\n    repository: oathid/oathid\n    ref: main\n    commit: abc\n    license: Apache-2.0\n    files: [CHANGELOG.md]\n  - key: sdk-node\n    repository: oathid/sdk-node\n    ref: main\n    commit: def\n    license: Apache-2.0\n    files: [CHANGELOG.md]\n")
+	write("upstream/shared/oathid/CHANGELOG.md", "# Changelog\n\n## [0.1.0] - 2026-12-13\n\n- Item\n")
+	write("upstream/shared/sdk-node/CHANGELOG.md", "# Changelog\n\n## [0.1.0] - 2026-12-13\n\n- Item\n")
+
+	if err := writeGenerated(root); err != nil {
+		t.Fatal(err)
+	}
+	if err := check(root); err != nil {
+		t.Fatalf("check after generate: %v", err)
+	}
+	for _, p := range []string{
+		"generated/v0.1/get-started/quickstart.md",
+		"generated/v0.1/reference/flow-api/types.md",
+		"generated/v0.1/reference/flow-api/flow.yaml",
+		"generated/v0.1/sdk/node/flow.md",
+		"generated/shared/release-notes/server.md",
+		versionsFile,
+	} {
+		if _, err := os.Stat(filepath.Join(root, p)); err != nil {
+			t.Errorf("missing %s", p)
+		}
+	}
+	write("generated/v0.1/get-started/quickstart.md", "changed by hand\n")
+	if err := check(root); err == nil || !strings.Contains(err.Error(), "changed: generated/v0.1/get-started/quickstart.md") {
+		t.Errorf("check did not find the hand edit: %v", err)
+	}
+	write("generated/v0.1/extra.md", "not generated\n")
+	if err := check(root); err == nil || !strings.Contains(err.Error(), "not generated: generated/v0.1/extra.md") {
+		t.Errorf("check did not find the extra file: %v", err)
+	}
+}

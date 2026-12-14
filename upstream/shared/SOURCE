@@ -1,0 +1,16 @@
+# The source of the copies in this folder. Do not change it by hand: run scripts/sync.sh.
+sources:
+    - key: oathid
+      repository: oathid/oathid
+      ref: origin/main
+      commit: 1fd51c7991e4bf7590663c417a4e8ab9e50a1434
+      license: Apache-2.0
+      files:
+        - CHANGELOG.md
+    - key: sdk-node
+      repository: oathid/sdk-node
+      ref: origin/main
+      commit: 79a6b9515e1f9e77052cd390a2a4dac44f478b3d
+      license: Apache-2.0
+      files:
+        - CHANGELOG.md

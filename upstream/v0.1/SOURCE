@@ -1,0 +1,50 @@
+# The source of the copies in this folder. Do not change it by hand: run scripts/sync.sh.
+sources:
+    - key: oathid
+      repository: oathid/oathid
+      ref: origin/main
+      commit: 1fd51c7991e4bf7590663c417a4e8ab9e50a1434
+      license: Apache-2.0
+      files:
+        - api/openapi/admin.yaml
+        - api/openapi/events.yaml
+        - api/openapi/flow.yaml
+        - api/openapi/hooks.yaml
+        - docs/errors/README.md
+        - docs/errors/conflict.md
+        - docs/errors/consent_not_supported.md
+        - docs/errors/csrf_invalid.md
+        - docs/errors/email_code_locked.md
+        - docs/errors/first_party_required.md
+        - docs/errors/flow_disabled.md
+        - docs/errors/flow_expired.md
+        - docs/errors/flow_not_active.md
+        - docs/errors/forbidden.md
+        - docs/errors/idempotency_key_reused.md
+        - docs/errors/identifier_taken.md
+        - docs/errors/internal_error.md
+        - docs/errors/invalid_client.md
+        - docs/errors/invalid_request.md
+        - docs/errors/invalid_return_to.md
+        - docs/errors/method_not_allowed.md
+        - docs/errors/not_found.md
+        - docs/errors/pkce_required.md
+        - docs/errors/precondition_failed.md
+        - docs/errors/precondition_required.md
+        - docs/errors/rate_limited.md
+        - docs/errors/service_unavailable.md
+        - docs/errors/step_mismatch.md
+        - docs/errors/unauthenticated.md
+        - docs/errors/unsupported_media_type.md
+        - docs/errors/validation_failed.md
+        - docs/how-to/observability.md
+        - docs/how-to/quickstart.md
+    - key: sdk-node
+      repository: oathid/sdk-node
+      ref: v0.2.0
+      commit: 8c9d0ca684e22d7cee0b14b78178493981935a5e
+      license: Apache-2.0
+      files:
+        - packages/elements/README.md
+        - packages/flow/README.md
+        - packages/theme/README.md

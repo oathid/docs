@@ -1,0 +1,252 @@
+package main
+
+import (
+	"bytes"
+	"fmt"
+	"os"
+	"os/exec"
+	"path"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+
+	yaml "go.yaml.in/yaml/v3"
+)
+
+type pullOptions struct {
+	version      string
+	oathidDir    string
+	sdkNodeDir   string
+	oathidRef    string
+	sdkNodeRef   string
+	changelogRef string
+}
+
+// sourceFile is the SOURCE file of one folder in upstream/.
+type sourceFile struct {
+	Sources []source `yaml:"sources"`
+}
+
+// source is one code repository in a SOURCE file.
+type source struct {
+	Key        string   `yaml:"key"`
+	Repository string   `yaml:"repository"`
+	Ref        string   `yaml:"ref"`
+	Commit     string   `yaml:"commit"`
+	License    string   `yaml:"license"`
+	Files      []string `yaml:"files"`
+}
+
+// The files that pull copies. The patterns use path.Match.
+var (
+	versionFiles = map[string][]string{
+		"oathid":   {"docs/how-to/*.md", "docs/errors/*.md", "api/openapi/*.yaml"},
+		"sdk-node": {"packages/*/README.md"},
+	}
+	sharedFiles = map[string][]string{
+		"oathid":   {"CHANGELOG.md"},
+		"sdk-node": {"CHANGELOG.md"},
+	}
+	repoKeys     = []string{"oathid", "sdk-node"}
+	versionLine  = regexp.MustCompile(`^v(\d+)\.(\d+)$`)
+	sourceHeader = "# The source of the copies in this folder. Do not change it by hand: run scripts/sync.sh.\n"
+)
+
+func pull(root string, o pullOptions) error {
+	if !versionLine.MatchString(o.version) {
+		return fmt.Errorf("give -version as vMAJOR.MINOR, for example v0.1 (got %q)", o.version)
+	}
+	dirs := map[string]string{
+		"oathid":   or(o.oathidDir, filepath.Join(root, "..", "oathid")),
+		"sdk-node": or(o.sdkNodeDir, filepath.Join(root, "..", "sdk-node")),
+	}
+	refs := map[string]string{"oathid": o.oathidRef, "sdk-node": o.sdkNodeRef}
+	if refs["oathid"] == "" {
+		ref, err := serverRef(dirs["oathid"], o.version)
+		if err != nil {
+			return err
+		}
+		refs["oathid"] = ref
+	}
+	if refs["sdk-node"] == "" {
+		tag, err := newestTag(dirs["sdk-node"], "v*")
+		if err != nil {
+			return err
+		}
+		refs["sdk-node"] = tag
+	}
+	if err := copyFolder(root, o.version, dirs, refs, versionFiles); err != nil {
+		return err
+	}
+	changelogRefs := map[string]string{}
+	for _, key := range repoKeys {
+		ref := o.changelogRef
+		if ref == "" {
+			ref = "origin/main"
+			if _, err := revParse(dirs[key], ref); err != nil {
+				ref = "main"
+			}
+		}
+		changelogRefs[key] = ref
+	}
+	return copyFolder(root, "shared", dirs, changelogRefs, sharedFiles)
+}
+
+// copyFolder writes upstream/<name>/ again from the given refs.
+func copyFolder(root, name string, dirs, refs map[string]string, patterns map[string][]string) error {
+	out := filepath.Join(root, "upstream", name)
+	if err := os.RemoveAll(out); err != nil {
+		return err
+	}
+	var sf sourceFile
+	for _, key := range repoKeys {
+		dir := dirs[key]
+		commit, err := revParse(dir, refs[key])
+		if err != nil {
+			return fmt.Errorf("%s: cannot find ref %q: %w", dir, refs[key], err)
+		}
+		files, err := listFiles(dir, commit, patterns[key])
+		if err != nil {
+			return err
+		}
+		if len(files) == 0 {
+			return fmt.Errorf("%s at %s has no files that match %v", dir, refs[key], patterns[key])
+		}
+		for _, f := range files {
+			data, err := gitOutput(dir, "show", commit+":"+f)
+			if err != nil {
+				return err
+			}
+			target := filepath.Join(out, key, filepath.FromSlash(f))
+			if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+				return err
+			}
+			if err := os.WriteFile(target, data, 0o644); err != nil {
+				return err
+			}
+		}
+		sf.Sources = append(sf.Sources, source{
+			Key:        key,
+			Repository: repoName(dir, key),
+			Ref:        refs[key],
+			Commit:     commit,
+			License:    "Apache-2.0",
+			Files:      files,
+		})
+	}
+	data, err := yaml.Marshal(sf)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("docsync: wrote upstream/%s from %s\n", name, describeSources(sf))
+	return os.WriteFile(filepath.Join(out, "SOURCE"), append([]byte(sourceHeader), data...), 0o644)
+}
+
+func describeSources(sf sourceFile) string {
+	var parts []string
+	for _, s := range sf.Sources {
+		parts = append(parts, fmt.Sprintf("%s %s (%s)", s.Repository, s.Ref, short(s.Commit)))
+	}
+	return strings.Join(parts, ", ")
+}
+
+// serverRef gives the ref of the server docs for a version line. The docs of
+// the newest line come from the main branch: with continuous releases (record
+// 0018), main holds the newest release and changes that make no release, for
+// example docs and build changes. An older line uses its newest tag.
+func serverRef(dir, line string) (string, error) {
+	newestLine, err := newestTag(dir, "v*")
+	if err != nil {
+		return "", err
+	}
+	if strings.HasPrefix(newestLine, line+".") {
+		for _, ref := range []string{"origin/main", "main"} {
+			if _, err := revParse(dir, ref); err == nil {
+				return ref, nil
+			}
+		}
+	}
+	return newestTag(dir, line+".*")
+}
+
+var releaseTag = regexp.MustCompile(`^v\d+\.\d+\.\d+$`)
+
+// newestTag gives the newest release tag vX.Y.Z that matches a git pattern,
+// for example "v*" or "v0.1.*".
+func newestTag(dir, pattern string) (string, error) {
+	out, err := gitOutput(dir, "tag", "--list", pattern, "--sort=-v:refname")
+	if err != nil {
+		return "", err
+	}
+	for _, tag := range strings.Fields(string(out)) {
+		if releaseTag.MatchString(tag) {
+			return tag, nil
+		}
+	}
+	return "", fmt.Errorf("%s has no release tag that matches %s: give the ref with -oathid-ref or -sdk-node-ref", dir, pattern)
+}
+
+func listFiles(dir, commit string, patterns []string) ([]string, error) {
+	out, err := gitOutput(dir, "ls-tree", "-r", "--name-only", commit)
+	if err != nil {
+		return nil, err
+	}
+	var files []string
+	for _, f := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		for _, p := range patterns {
+			if ok, _ := path.Match(p, f); ok {
+				files = append(files, f)
+				break
+			}
+		}
+	}
+	sort.Strings(files)
+	return files, nil
+}
+
+func revParse(dir, ref string) (string, error) {
+	out, err := gitOutput(dir, "rev-parse", "--verify", "--quiet", ref+"^{commit}")
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(string(out)), nil
+}
+
+var remotePattern = regexp.MustCompile(`github\.com[:/]([^/]+/[^/]+?)(\.git)?$`)
+
+// repoName gives owner/name from the remote origin, else oathid/<key>.
+func repoName(dir, key string) string {
+	out, err := gitOutput(dir, "remote", "get-url", "origin")
+	if err == nil {
+		if m := remotePattern.FindStringSubmatch(strings.TrimSpace(string(out))); m != nil {
+			return m[1]
+		}
+	}
+	return "oathid/" + key
+}
+
+func gitOutput(dir string, args ...string) ([]byte, error) {
+	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("git -C %s %s: %v %s", dir, strings.Join(args, " "), err, strings.TrimSpace(stderr.String()))
+	}
+	return out, nil
+}
+
+func or(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
+}
+
+func short(commit string) string {
+	if len(commit) > 7 {
+		return commit[:7]
+	}
+	return commit
+}
