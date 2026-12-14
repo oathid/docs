@@ -1,5 +1,6 @@
 ---
 title: Tenants and clients
+description: "Add a tenant and the clients of your apps with the Admin API."
 weight: 30
 ---
 

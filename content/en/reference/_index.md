@@ -1,5 +1,6 @@
 ---
 title: Reference
+description: "The facts of each interface of OathID: the APIs, the events, the hooks, the configuration and the error codes."
 weight: 3
 ---
 

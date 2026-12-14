@@ -22,6 +22,11 @@ The format obeys [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
 - The written reference and concepts: the configuration, the architecture, the
   security model and the risk engine. Also the pages of the SDK for Node.js and of
   contributions.
+- Files for AI agents: `llms.txt`, `llms-full.txt` and a Markdown version of each
+  page, with absolute links. Each page has a description. The page "Docs for AI
+  agents" tells how to use the files, and the button "Copy page" copies a page as
+  Markdown.
+- `AGENTS.md`: the rules of the repository for AI agents that change it.
 - CI: the commit check, the build and the link check with lychee.
 - The accessibility check of CI. It uses the rule set `WCAG_2_2` of the IBM Equal
   Access engine, in the light and dark modes.

@@ -12,6 +12,9 @@ height = 28
 
 [page]
 width = "wide"
+# The menu "Copy page": copy the page as Markdown, or show the Markdown version.
+[page.contextMenu]
+enable = true
 
 [theme]
 default = "system"

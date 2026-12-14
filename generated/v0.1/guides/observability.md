@@ -3,6 +3,7 @@
 # Do not change this file. Change the source, then run scripts/sync.sh.
 title: "Observe OathID with metrics, traces and logs"
 linkTitle: "Observability"
+description: "This guide starts the development stack with the observability tools: the OpenTelemetry Collector, Prometheus and Jaeger. All three tools use the Apache License 2.0. Then it shows the metrics, the traces, the alert rules and the logs of OathID."
 weight: 20
 editURL: "https://github.com/oathid/oathid/edit/main/docs/how-to/observability.md"
 params:

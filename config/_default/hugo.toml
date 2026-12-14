@@ -25,10 +25,19 @@ noClasses = false
 startLevel = 2
 endLevel = 3
 
+# Each page also has a Markdown version for AI agents and tools (Hextra output
+# format "markdown"). The home page also gives llms.txt (an index of the docs)
+# and llms-full.txt (all pages in one file).
 [outputs]
-home = ["html"]
-section = ["html"]
-page = ["html"]
+home = ["html", "llms", "llmsfull"]
+section = ["html", "markdown"]
+page = ["html", "markdown"]
+
+[outputFormats.llmsfull]
+baseName = "llms-full"
+mediaType = "text/plain"
+isPlainText = true
+notAlternative = true
 
 [taxonomies]
 

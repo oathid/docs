@@ -1,0 +1,31 @@
+{{- /*
+  OathID: llms-full.txt, all pages of one version of the docs in one Markdown file,
+  in the order of the sidebar. AI agents and tools read it in one request.
+*/ -}}
+# {{ site.Title }}
+
+> {{ site.Params.description }}
+
+{{ T "versionLabel" }}: {{ site.Version.Name }}. {{ T "llmsIndex" }}: {{ site.Home.Permalink }}llms.txt
+{{ range site.Sections }}
+{{- template "oathid-full-tree" . }}
+{{- end }}
+
+{{- define "oathid-full-page" }}
+
+---
+
+# {{ .Title }}
+
+{{ $url := .Permalink -}}
+{{ with .OutputFormats.Get "markdown" }}{{ $url = .Permalink }}{{ end -}}
+URL: {{ $url }}
+
+{{ partial "oathid/markdown-body.html" . }}
+{{- end -}}
+
+{{- define "oathid-full-tree" -}}
+{{- template "oathid-full-page" . -}}
+{{- range .RegularPages }}{{ template "oathid-full-page" . }}{{ end -}}
+{{- range .Sections }}{{ template "oathid-full-tree" . }}{{ end -}}
+{{- end -}}

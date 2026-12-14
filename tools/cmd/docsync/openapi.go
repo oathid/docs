@@ -36,25 +36,26 @@ func renderSpec(name, dir string, data []byte, s source, p string) (map[string][
 		return nil, fmt.Errorf("OpenAPI version %q: docsync supports 3.1", v)
 	}
 	pages := map[string][]byte{}
-	fm := func(title string, weight int) frontMatter {
-		return frontMatter{title: title, weight: weight, source: s, path: p}
+	fm := func(title string, weight int, description string) frontMatter {
+		return frontMatter{title: title, weight: weight, description: description, source: s, path: p}
 	}
+	summary := sentence(str(get(sp.root, "info"), "summary"))
 	title := specTitle(sp)
 	if get(sp.root, "paths") != nil {
 		ops := sp.operations()
 		tags := sp.tags(ops)
-		pages["_index.md"] = page(fm(title, specWeight(name)), sp.pathsIndex(ops, tags))
+		pages["_index.md"] = page(fm(title, specWeight(name), summary), sp.pathsIndex(ops, tags))
 		for i, t := range tags {
 			if t.name+".md" == typesPage || t.name == "_index" {
 				return nil, fmt.Errorf("the tag %q has the same page as the types: rename the tag or change typesPage", t.name)
 			}
-			pages[t.name+".md"] = page(fm(humanize(t.name), i+1), sp.tagPage(t, ops))
+			pages[t.name+".md"] = page(fm(humanize(t.name), i+1, t.description), sp.tagPage(t, ops))
 		}
 	} else {
-		pages["_index.md"] = page(fm(title, specWeight(name)), sp.webhooksIndex())
+		pages["_index.md"] = page(fm(title, specWeight(name), summary), sp.webhooksIndex())
 	}
 	if schemas := get(get(sp.root, "components"), "schemas"); schemas != nil {
-		pages[typesPage] = page(fm("Types", 100), sp.schemasPage(schemas))
+		pages[typesPage] = page(fm("Types", 100, fmt.Sprintf("The types of the %s, from the schemas of its OpenAPI document.", title)), sp.schemasPage(schemas))
 	}
 	return pages, nil
 }

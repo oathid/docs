@@ -1,5 +1,6 @@
 ---
 title: Security model
+description: "The security controls of OathID release 0.1, and your tasks in a deployment."
 weight: 2
 ---
 

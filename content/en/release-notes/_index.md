@@ -1,5 +1,6 @@
 ---
 title: Release notes
+description: "The notable changes of each release of the server and of the SDK."
 weight: 7
 ---
 

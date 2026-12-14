@@ -1,0 +1,31 @@
+{{- /*
+  The Markdown body of a page, for the Markdown version of the page and for
+  llms-full.txt. The shortcodes render with their Markdown templates
+  (layouts/_shortcodes/*.markdown.md and *.llmsfull.txt). Each link becomes an
+  absolute URL in the same version of the docs, thus a link stays correct when an
+  agent reads the text alone or in llms-full.txt. A link to "_index.md" goes to the
+  Markdown version of the section ("index.md").
+*/ -}}
+{{- $body := string .RenderShortcodes -}}
+{{- $root := strings.TrimSuffix "/" site.Home.Permalink -}}
+{{- $self := .Permalink -}}
+{{- with .OutputFormats.Get "markdown" }}{{ $self = .Permalink }}{{ end -}}
+{{- $dir := replaceRE `[^/]*$` "" $self -}}
+{{- range uniq (findRE `\]\([^)\s]+\)` $body) -}}
+  {{- $dest := strings.TrimSuffix ")" (strings.TrimPrefix "](" .) -}}
+  {{- if or (hasPrefix $dest "#") (findRE `^[a-zA-Z][a-zA-Z0-9+.-]*:` $dest) -}}
+    {{- continue -}}
+  {{- end -}}
+  {{- $parts := index (findRESubmatch `^([^#]*)(#.*)?$` $dest 1) 0 -}}
+  {{- $path := index $parts 1 -}}
+  {{- $fragment := index $parts 2 -}}
+  {{- $path = replace $path "_index.md" "index.md" -}}
+  {{- $abs := "" -}}
+  {{- if hasPrefix $path "/" -}}
+    {{- $abs = printf "%s%s" $root $path -}}
+  {{- else -}}
+    {{- $abs = urls.JoinPath $dir $path -}}
+  {{- end -}}
+  {{- $body = replace $body . (printf "](%s%s)" $abs $fragment) -}}
+{{- end -}}
+{{- return (strings.TrimSpace $body) -}}

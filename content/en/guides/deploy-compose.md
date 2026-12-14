@@ -1,5 +1,6 @@
 ---
 title: Deploy with Docker Compose
+description: "Run OathID on one Linux host with Docker Compose, the release images, your secrets and TLS."
 linkTitle: Deploy with Compose
 weight: 10
 ---

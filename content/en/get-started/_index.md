@@ -1,5 +1,6 @@
 ---
 title: Get started
+description: "Start OathID on your computer, and sign in to a sample app."
 weight: 1
 ---
 

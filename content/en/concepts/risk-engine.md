@@ -1,5 +1,6 @@
 ---
 title: Risk engine
+description: "The decisions, the rules and the cause codes of the risk engine."
 weight: 3
 ---
 

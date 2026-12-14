@@ -1,5 +1,6 @@
 ---
 title: Translations
+description: "How OathID selects the locale of a flow, and how you translate the screens and the emails."
 weight: 50
 ---
 

@@ -113,8 +113,14 @@ func renderDoc(data []byte, s source, p string, f upstreamFolder, weight int) ([
 	if t, ok := titleOverrides[p]; ok {
 		title = t
 	}
+	description := firstParagraph(body)
+	if strings.HasPrefix(p, "docs/errors/") {
+		if t := tableValue(body, "Title"); t != "" {
+			description = t
+		}
+	}
 	body = rewriteLinks(body, s, p, f)
-	return page(frontMatter{title: title, linkTitle: linkTitles[p], weight: weight, source: s, path: p}, body), nil
+	return page(frontMatter{title: title, linkTitle: linkTitles[p], description: description, weight: weight, source: s, path: p}, body), nil
 }
 
 // renderChangelog makes a release notes page. It removes an empty section
@@ -125,8 +131,9 @@ func renderChangelog(data []byte, s source, p string, f upstreamFolder, weight i
 		return nil, err
 	}
 	body = dropEmptyUnreleased(body)
+	description := firstParagraph(body)
 	body = rewriteLinks(body, s, p, f)
-	return page(frontMatter{title: titleOverrides[s.Key+"/"+p], weight: weight, source: s, path: p}, body), nil
+	return page(frontMatter{title: titleOverrides[s.Key+"/"+p], description: description, weight: weight, source: s, path: p}, body), nil
 }
 
 func splitTitle(data []byte) (string, string, error) {
@@ -246,8 +253,9 @@ func rewriteDest(dest string, s source, p string) string {
 }
 
 type frontMatter struct {
-	title     string
-	linkTitle string
+	title       string
+	linkTitle   string
+	description string
 	weight    int
 	source    source
 	path      string
@@ -269,6 +277,9 @@ func page(fm frontMatter, body string) []byte {
 	if linkTitle != "" {
 		fmt.Fprintf(&b, "linkTitle: %s\n", strconv.Quote(linkTitle))
 	}
+	if d := oneLine(fm.description); d != "" {
+		fmt.Fprintf(&b, "description: %s\n", strconv.Quote(d))
+	}
 	fmt.Fprintf(&b, "weight: %d\n", fm.weight)
 	fmt.Fprintf(&b, "editURL: %s\n", strconv.Quote("https://github.com/"+fm.source.Repository+"/edit/main/"+fm.path))
 	b.WriteString("params:\n  source:\n")
@@ -284,3 +295,48 @@ func page(fm frontMatter, body string) []byte {
 	}
 	return b.Bytes()
 }
+
+// firstParagraph gives the first paragraph of a body if it is plain text, for
+// the description of the page. It is empty for a table, a list, a heading or
+// code.
+func firstParagraph(body string) string {
+	var lines []string
+	for _, line := range strings.Split(strings.TrimLeft(body, "\n"), "\n") {
+		if strings.TrimSpace(line) == "" {
+			break
+		}
+		lines = append(lines, strings.TrimSpace(line))
+	}
+	if len(lines) == 0 {
+		return ""
+	}
+	switch lines[0][0] {
+	case '|', '-', '*', '#', '`', '<', '>', '!', '[':
+		return ""
+	}
+	if lines[0][0] >= '0' && lines[0][0] <= '9' && strings.Contains(lines[0], ". ") {
+		return ""
+	}
+	return oneLine(strings.Join(lines, " "))
+}
+
+// tableValue gives the value of a row "| key | value |" of a Markdown table.
+func tableValue(body, key string) string {
+	prefix := "| " + key + " |"
+	for _, line := range strings.Split(body, "\n") {
+		if strings.HasPrefix(line, prefix) {
+			return strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(line, prefix), "|"))
+		}
+	}
+	return ""
+}
+
+// oneLine joins the lines of a text, and removes the Markdown links and code marks.
+func oneLine(s string) string {
+	s = mdLink.ReplaceAllString(s, "$1")
+	s = strings.ReplaceAll(s, "`", "")
+	s = strings.ReplaceAll(s, "**", "")
+	return strings.Join(strings.Fields(s), " ")
+}
+
+var mdLink = regexp.MustCompile(`\[([^\]]*)\]\([^)]*\)`)

@@ -3,6 +3,7 @@
 # Do not change this file. Change the source, then run scripts/sync.sh.
 title: "Quickstart: from a clean clone to the first sign-in"
 linkTitle: "Quickstart"
+description: "This guide starts OathID on your computer with one command. Then a sample web app signs in with an email code and with a passkey. The procedure takes approximately 10 minutes. Most of this time is for the first build of the images."
 weight: 1
 editURL: "https://github.com/oathid/oathid/edit/main/docs/how-to/quickstart.md"
 params:

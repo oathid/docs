@@ -255,3 +255,20 @@ func TestGenerateAndCheck(t *testing.T) {
 		t.Errorf("check did not find the extra file: %v", err)
 	}
 }
+
+func TestDescriptions(t *testing.T) {
+	if got := firstParagraph("This guide starts OathID.\nIt takes 10 minutes.\n\n## Next\n"); got != "This guide starts OathID. It takes 10 minutes." {
+		t.Errorf("firstParagraph = %q", got)
+	}
+	for _, body := range []string{"| Item | Value |\n", "- A list\n", "## A heading\n", "1. A step\n"} {
+		if got := firstParagraph(body); got != "" {
+			t.Errorf("firstParagraph(%q) = %q, want empty", body, got)
+		}
+	}
+	if got := firstParagraph("See [the guide](a.md) and `code`.\n"); got != "See the guide and code." {
+		t.Errorf("firstParagraph removes no Markdown: %q", got)
+	}
+	if got := tableValue("| Item | Value |\n| Title | Too many requests. |\n", "Title"); got != "Too many requests." {
+		t.Errorf("tableValue = %q", got)
+	}
+}

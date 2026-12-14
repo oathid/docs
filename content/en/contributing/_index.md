@@ -1,5 +1,6 @@
 ---
 title: Contributing
+description: "How to contribute to OathID and to these docs."
 weight: 8
 ---
 

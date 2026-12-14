@@ -1,0 +1,58 @@
+{{- /*
+  OathID: llms.txt (https://llmstxt.org), the index of the docs for AI agents and
+  tools. Replaces layouts/llms.txt of Hextra v0.13.0 (MIT) for the home page.
+  Changes: the links go to the Markdown version of each page, the file gives
+  llms-full.txt, the OpenAPI documents and the versions, and it has no build time,
+  thus the same sources give the same file.
+*/ -}}
+# {{ site.Title }}
+
+> {{ site.Params.description }}
+
+{{ T "llmsIntro" }}
+
+{{ with site.Home.OutputFormats.Get "llmsfull" -}}
+- [{{ T "llmsFull" }}]({{ .Permalink }})
+{{ end -}}
+{{ with site.GetPage "/get-started/ai-agents" -}}
+{{ template "oathid-llms-link" . }}
+{{ end }}
+{{ T "openapiDocuments" }}:
+
+{{ with site.GetPage "/reference" -}}
+{{ range .Sections -}}
+{{ $section := . -}}
+{{ range .Resources.Match "*.yaml" -}}
+- [{{ $section.Title }}: {{ .Name }}]({{ .Permalink }})
+{{ end -}}
+{{ end -}}
+{{ end }}
+{{ T "versionLabel" }}: {{ site.Version.Name }}.
+{{- $sites := where hugo.Sites "Language.Lang" site.Language.Lang -}}
+{{- if gt (len $sites) 1 }} {{ T "otherVersions" }}:
+{{- range $sites }}{{ if ne .Version.Name site.Version.Name }} [{{ .Version.Name }}]({{ .Home.Permalink }}llms.txt){{ end }}{{ end }}
+{{- end }}
+{{ range site.Sections }}
+{{ template "oathid-llms-tree" (dict "page" . "level" 2) }}
+{{ end -}}
+
+{{- define "oathid-llms-link" -}}
+{{- $url := .Permalink -}}
+{{- with .OutputFormats.Get "markdown" }}{{ $url = .Permalink }}{{ end -}}
+- [{{ .Title }}]({{ $url }})
+{{- with .Description }}: {{ . }}{{ else }}{{ with .Summary | plainify | replaceRE `\s+` " " | strings.TrimSpace }}: {{ . | truncate 160 }}{{ end }}{{ end }}
+{{- end -}}
+
+{{- define "oathid-llms-tree" -}}
+{{- $page := .page -}}
+{{ strings.Repeat .level "#" }} {{ $page.Title }}
+
+{{ template "oathid-llms-link" $page }}
+{{- range $page.RegularPages }}
+{{ template "oathid-llms-link" . }}
+{{- end }}
+{{- range $page.Sections }}
+
+{{ template "oathid-llms-tree" (dict "page" . "level" (add $.level 1)) }}
+{{- end }}
+{{- end -}}

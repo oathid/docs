@@ -1,5 +1,6 @@
 ---
 title: Guides
+description: "The steps to deploy, monitor, configure, brand and translate OathID."
 weight: 2
 ---
 

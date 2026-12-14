@@ -1,5 +1,6 @@
 ---
 title: Configuration
+description: "The commands, the roles, the environment variables and the telemetry variables of the server."
 weight: 5
 ---
 

@@ -1,5 +1,6 @@
 ---
 title: Theming and white-labelling
+description: "Apply your colors, fonts, logo, legal links and texts to the sign-in screens."
 linkTitle: Theming
 weight: 40
 ---

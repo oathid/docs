@@ -84,6 +84,22 @@ The command reads the files from git, not from the working trees of the checkout
 `scripts/sync.sh check` fails if a generated page does not agree with `upstream/`. The
 pre-commit hook and CI run it.
 
+## Files for AI agents
+
+The site gives its text in forms that AI agents and tools can read. The page
+[Docs for AI agents](content/en/get-started/ai-agents.md) tells users how to use them.
+
+| File | Template | Contents |
+|---|---|---|
+| `/llms.txt` | `layouts/home.llms.txt` | The index of the pages (proposal at llmstxt.org), with the OpenAPI documents |
+| `/llms-full.txt` | `layouts/home.llmsfull.txt` | All pages of the version in one Markdown file |
+| `/<page>.md`, `/<section>/index.md` | `layouts/page.markdown.md`, `layouts/section.markdown.md` | The Markdown version of each page, with absolute links |
+
+The shortcodes have Markdown templates in `layouts/_shortcodes/*.markdown.md` and
+`*.llmsfull.txt`. Each page has a `description` in its front matter. `docsync` writes
+it for the generated pages. `scripts/check-agent-files.sh` makes sure that each link
+in these files goes to a file of the build.
+
 ## Versions of the docs
 
 Each folder `upstream/vX.Y` is one version of the docs, for the server line `X.Y`. The
@@ -113,6 +129,8 @@ When you update Hextra, copy each new file and apply the change again.
 | `layouts/_partials/components/search-trigger.html` | The accessible name is the label on the screen |
 | `layouts/_partials/components/codeblock-copy-button.html` | The icons of the copy button have `aria-hidden` |
 | `layouts/_partials/sidebar.html` | The sidebar landmark has a label |
+| `layouts/_partials/components/page-context-menu.html` | The accessible name of the button "Copy page" is the label on the screen |
+| `layouts/home.llms.txt`, `layouts/page.markdown.md`, `layouts/section.markdown.md` | The files for AI agents, with links to the Markdown versions |
 | `layouts/404.html` | The page has a title |
 | `assets/css/custom.css` | The brand colors, and code colors with a contrast of WCAG 2.2 level AA |
 
@@ -124,7 +142,7 @@ When you update Hextra, copy each new file and apply the change again.
 | Workflow lint | actionlint |
 | Go tools, generated pages and licenses | `go vet`, `go test`, `docsync check`, the license scan |
 | Build the site | `hugo --minify`. The site goes up as the artifact `site`. |
-| Link check | lychee on the artifact: the internal links and the anchors |
+| Link check | lychee on the artifact: the internal links and the anchors. Also the links of the files for AI agents. |
 | Accessibility check | `a11ycheck` on each page, in the light and dark modes, with the rule set `WCAG_2_2` of the IBM Equal Access engine |
 | Deploy | Off |
 

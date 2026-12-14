@@ -1,5 +1,6 @@
 ---
 title: Architecture
+description: "The parts of OathID, its listeners, its flows and its tenants."
 weight: 1
 ---
 

@@ -1,5 +1,6 @@
 ---
 title: Concepts
+description: "How OathID operates, and why."
 weight: 5
 ---
 

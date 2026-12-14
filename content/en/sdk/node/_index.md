@@ -1,5 +1,6 @@
 ---
 title: SDK for Node.js
+description: "Install and select the packages of the SDK for Node.js and the browser."
 linkTitle: Node.js
 weight: 1
 ---
