@@ -1,0 +1,146 @@
+# Docs sync (owner ruling of 2026-12-16). Each hour, the workflow copies the docs of
+# the newest release of oathid/oathid into the version latest of the site
+# (scripts/sync.sh -version latest). The copy also gets the newest release of
+# oathid/sdk-node and the changelogs of main. If the copy is different from main, the
+# workflow pushes the branch docs/sync-latest, opens a pull request and turns on
+# auto-merge. CI does all checks on that pull request, and the merge deploys the site.
+#
+# The pull request comes from the token of the GitHub App of the project. A pull
+# request of GITHUB_TOKEN starts no workflow, thus CI does not run. The repository
+# variable OATHID_APP_CLIENT_ID (the client ID of the app) and the repository secret
+# OATHID_APP_PRIVATE_KEY give the app. Without them, or if the app has no
+# installation for this repository (the token request fails), the workflow gives a
+# notice and does nothing.
+#
+# From 1.0, scripts/sync.sh refuses the version latest, and this workflow fails. Then
+# the site changes to one version for each minor line (README, "Versions of the
+# docs").
+#
+# A repository_dispatch of the type oathid-release also starts the sync, for a
+# release workflow that sends one.
+
+name: Docs sync
+
+on:
+  schedule:
+    - cron: "41 * * * *"
+  workflow_dispatch:
+  repository_dispatch:
+    types: [oathid-release]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Copy the docs of the newest releases
+    runs-on: ubuntu-24.04
+    steps:
+      - name: GitHub App of the project
+        id: configured
+        env:
+          CLIENT_ID: ${{ vars.OATHID_APP_CLIENT_ID }}
+          HAS_KEY: ${{ secrets.OATHID_APP_PRIVATE_KEY != '' }}
+        run: |
+          if [ -z "$CLIENT_ID" ] || [ "$HAS_KEY" != true ]; then
+            echo "::notice::The variable OATHID_APP_CLIENT_ID or the secret OATHID_APP_PRIVATE_KEY is not set. The docs sync does nothing."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app
+        if: steps.configured.outputs.ready == 'true'
+        # Without an installation of the app for this repository, the token request
+        # fails. The next step gives a notice, and the run stays green.
+        continue-on-error: true
+        with:
+          client-id: ${{ vars.OATHID_APP_CLIENT_ID }}
+          private-key: ${{ secrets.OATHID_APP_PRIVATE_KEY }}
+      - name: Token of the app
+        id: token
+        if: steps.configured.outputs.ready == 'true'
+        env:
+          OUTCOME: ${{ steps.app.outcome }}
+        run: |
+          if [ "$OUTCOME" != success ]; then
+            echo "::notice::The GitHub App of OATHID_APP_CLIENT_ID gave no token: it has no installation for this repository, or no permissions. The docs sync does nothing."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.token.outputs.ready == 'true'
+        with:
+          path: docs
+          token: ${{ steps.app.outputs.token }}
+          persist-credentials: true
+      # docsync reads the release tags and origin/main of the sibling checkouts
+      # ../oathid and ../sdk-node. fetch-depth 0 gets all tags and branches.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.token.outputs.ready == 'true'
+        with:
+          repository: oathid/oathid
+          path: oathid
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.token.outputs.ready == 'true'
+        with:
+          repository: oathid/sdk-node
+          path: sdk-node
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: steps.token.outputs.ready == 'true'
+        with:
+          go-version-file: docs/tools/go.mod
+          cache-dependency-path: docs/tools/go.sum
+      - name: Copy the docs and open a pull request
+        if: steps.token.outputs.ready == 'true'
+        working-directory: docs
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+        run: |
+          branch=docs/sync-latest
+          scripts/sync.sh -version latest
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "main has the docs of the newest releases. No change."
+            exit 0
+          fi
+          # An open pull request with the same copy stays as it is. A new push
+          # would start CI again for no change.
+          if git fetch --quiet origin "$branch" 2>/dev/null; then
+            git add -A
+            if git diff --quiet --cached FETCH_HEAD; then
+              echo "The branch $branch has this copy. No change."
+              exit 0
+            fi
+            git reset --quiet
+          fi
+          ref() { awk -v key="$1" '$2 == "key:" && $3 == key { on = 1 } on && $1 == "ref:" { print $2; exit }' upstream/latest/SOURCE; }
+          server=$(ref oathid)
+          sdk=$(ref sdk-node)
+          subject="docs: copy the docs of oathid/oathid $server and oathid/sdk-node $sdk"
+          # The commit of the app has a sign-off with the identity of the app (DCO).
+          user_id=$(gh api "users/$APP_SLUG%5Bbot%5D" --jq .id)
+          git config user.name "${APP_SLUG}[bot]"
+          git config user.email "${user_id}+${APP_SLUG}[bot]@users.noreply.github.com"
+          git switch --quiet -c "$branch"
+          git add -A
+          git commit --quiet -s -m "$subject" \
+            -m "scripts/sync.sh -version latest copied the docs of the release $server of oathid/oathid, the release $sdk of oathid/sdk-node and the changelogs of main."
+          git push --force origin "HEAD:refs/heads/$branch"
+          body="The docs sync copied the docs of the release $server of oathid/oathid into the version latest. It also copied the release $sdk of oathid/sdk-node and the changelogs of main. CI does all checks of the site. Auto-merge merges this pull request when the checks pass, and the merge deploys the site."
+          pr=$(gh pr list --head "$branch" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$pr" ]; then
+            gh pr edit "$pr" --title "$subject" --body "$body"
+          else
+            gh pr create --base main --head "$branch" --title "$subject" --body "$body"
+          fi
+          gh pr merge "$branch" --auto --merge
