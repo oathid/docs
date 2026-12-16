@@ -9,6 +9,108 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
 
 ## [Unreleased]
 
+## [0.33.9] - 2026-12-16
+
+### Fixed
+
+- A `PATCH` of a client can remove a redirect URI. In the same transaction, it
+  also removes the codes of the client for that URI that the client did not
+  exchange. The refresh tokens of the client stay. The audit event
+  `client.updated` records `codes_removed`, the count of the removed codes, if the
+  count is more than 0.
+- The token endpoint refuses a code whose redirect URI the client does not have at
+  the time of the exchange.
+- A logout flow redirects to its post-logout redirect URI only if the client has
+  the URI when the flow completes.
+
+## [0.33.8] - 2026-12-16
+
+### Fixed
+
+- OathID writes the copy of an event `api_key.created` or `api_key.revoked` in a
+  tenant without the IP address and the trace ID. The audit record of the install
+  keeps these values. The copies from before this release keep the values in the
+  database. The audit lists of a tenant do not show them. The audit lists show the
+  same events as before.
+
+## [0.33.7] - 2026-12-16
+
+### Fixed
+
+- The token endpoint and the userinfo endpoint apply the current scopes of the
+  client. An administrator can remove a scope from a client. After the removal, an
+  older code or refresh token gives no token for that scope. The userinfo endpoint
+  gives no claim for that scope to an older access token. An access token keeps its
+  `scope` claim until it expires.
+- A refresh after the removal stores only the remaining scopes in the new refresh
+  token. Thus the subsequent refreshes of that token do not get the scope again
+  when the client gets it again.
+- A refresh token is not valid when its client does not have the scope
+  `offline_access`. Then the token endpoint gives `invalid_grant`. A code also gives
+  `invalid_grant` when its client has none of its scopes.
+- A refresh with a `scope` parameter gets only the requested scopes that the client
+  has. If the client has none of them, the token endpoint gives `invalid_scope`.
+
+## [0.33.6] - 2026-12-16
+
+### Fixed
+
+- Each step of a flow that adds, replaces or removes a credential requires that the
+  flow authenticated the identity. One of these conditions must be true:
+  - The person completed a factor of that identity in the flow.
+  - The flow belongs to a session of the identity (the `settings` flow).
+  - The flow made the identity (a registration or a sign-up through a connection).
+- Without this, the step gives its error and writes no credential.
+- Each factor of a flow records its identity. A factor of an earlier release has no
+  identity. Thus a flow that started before the upgrade must authenticate again
+  before it adds a credential.
+
+## [0.33.5] - 2026-12-16
+
+### Fixed
+
+- In the audit log of a tenant, each event `api_key.created` and `api_key.revoked`
+  has no `ip_address` and no `trace_id`. Before, the copies of the events of a key
+  with a list of tenants showed these values. This rule also applies to the copies
+  that the store has from before this release. The stored events do not change:
+  `GET /admin/v1/audit-events` without `tenant_id` shows these values.
+
+## [0.33.4] - 2026-12-16
+
+### Fixed
+
+- The audit log of a tenant shows the events `api_key.created` and
+  `api_key.revoked` of each API key that can use the tenant. That is each key with
+  `tenant_ids` = `["*"]` and each owner key, also a key that is older than the
+  tenant. Before, these events were only in the audit log of the install. In the
+  log of a tenant, the `details` of these events have only the member `role`, and
+  the events have no `ip_address` and no `trace_id`.
+  `GET /admin/v1/audit-events?tenant_id=...` gives the same events for a tenant that
+  exists.
+
+## [0.33.3] - 2026-12-16
+
+### Changed
+
+- A change of `token_endpoint_auth_method` to `none` makes a public client. This
+  change revokes the refresh tokens of the client and removes its codes, in the same
+  transaction.
+- The audit event `client.updated` records each revoke of the tokens of a client.
+  `revoke_causes` gives the causes, and `tokens_revoked` gives the count of the
+  revoked refresh tokens. The causes are `public_client`, `first_party_removed` and
+  `refresh_token_grant_removed`.
+- Only the removal of the `refresh_token` grant revokes the tokens. A change of a
+  client that did not have this grant keeps its codes.
+
+### Fixed
+
+- A client on `client_secret_basic` or `client_secret_post` can have no stored
+  secret. For such a client, a `PATCH` that sends `token_endpoint_auth_method` with
+  one of these methods makes a new secret, also with the current method. The
+  response contains `client_secret` one time only, and the audit event records
+  `secret`: `created`. A `PATCH` without `token_endpoint_auth_method` changes
+  nothing about the secret. The secret rotation also gives such a client a secret.
+
 ## [0.33.2] - 2026-12-16
 
 ### Fixed
@@ -1110,7 +1212,14 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
 - A Compose stack with an observability profile, and the quickstart.
 - Binaries for Linux and macOS, the image `ghcr.io/oathid/oathid` and SBOMs.
 
-[Unreleased]: https://github.com/oathid/oathid/compare/v0.33.2...HEAD
+[Unreleased]: https://github.com/oathid/oathid/compare/v0.33.9...HEAD
+[0.33.9]: https://github.com/oathid/oathid/compare/v0.33.8...v0.33.9
+[0.33.8]: https://github.com/oathid/oathid/compare/v0.33.7...v0.33.8
+[0.33.7]: https://github.com/oathid/oathid/compare/v0.33.6...v0.33.7
+[0.33.6]: https://github.com/oathid/oathid/compare/v0.33.5...v0.33.6
+[0.33.5]: https://github.com/oathid/oathid/compare/v0.33.4...v0.33.5
+[0.33.4]: https://github.com/oathid/oathid/compare/v0.33.3...v0.33.4
+[0.33.3]: https://github.com/oathid/oathid/compare/v0.33.2...v0.33.3
 [0.33.2]: https://github.com/oathid/oathid/compare/v0.33.1...v0.33.2
 [0.33.1]: https://github.com/oathid/oathid/compare/v0.33.0...v0.33.1
 [0.33.0]: https://github.com/oathid/oathid/compare/v0.32.1...v0.33.0

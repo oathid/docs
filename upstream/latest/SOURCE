@@ -2,8 +2,8 @@
 sources:
     - key: oathid
       repository: oathid/oathid
-      ref: v0.33.2
-      commit: 91bb0d8af28c0f67b5f17006cd94a7b0aef2f4b2
+      ref: v0.33.9
+      commit: 6e5d86aa589cc9a0ca8180e303d9df5f429a3d5a
       license: Apache-2.0
       files:
         - api/openapi/admin.yaml
@@ -58,8 +58,8 @@ sources:
         - docs/how-to/verify-signatures.md
     - key: sdk-node
       repository: oathid/sdk-node
-      ref: v0.26.0
-      commit: 8ef55bcd9bca33ebd23b1c519c92b59e764994c0
+      ref: v0.28.0
+      commit: 152c4036d4e6420de16fc6b5272af1df94b1eeac
       license: Apache-2.0
       files:
         - packages/elements/README.md
