@@ -12,10 +12,10 @@ This file is for AI agents that change the code or the text of this repository. 
 - Do not change the files in `upstream/` or `generated/` by hand. Change the source in
   `oathid/oathid` or `oathid/sdk-node`. After its release, the workflow "Docs sync"
   copies it. To copy it by hand, run `scripts/sync.sh -version latest`.
-- Do not change `config/_default/versions.toml`, `data/versions.toml` or the versions
-  block of `config/_default/module.toml`. `docsync` writes them.
-- Do not copy the archive `upstream/v0.1` again. The README gives the rules of the
-  versions.
+- Do not change `config/_default/versions.toml` or the versions block of
+  `config/_default/module.toml`. `docsync` writes them.
+- During 0.x, the site has only the version `latest`. Do not add a version folder in
+  `upstream/` other than `latest`. The README gives the rules of the versions.
 - Do not add `.js`, `.mjs` or `.cjs` files, and do not add Node.js tooling. The tools are
   Go programs in `tools/` and POSIX shell scripts in `scripts/`.
 - Do not load scripts, styles or fonts from a third party in the site.

@@ -29,11 +29,6 @@ has a Markdown version, and the API reference comes from the OpenAPI documents.
 Each page has the button **Copy page**. It copies the Markdown version of the page.
 Its menu also has **Show as Markdown**, which opens the Markdown version.
 
-## Versions
-
-Each version of the docs has its own files. The newest version is at the root of the
-site. An older version has its files below `/vX.Y/`, for example `/v0.1/llms.txt`.
-
 ## Facts that help an agent
 
 - Each problem of the APIs has a stable `code`. The `type` URL of a problem is

@@ -105,10 +105,9 @@ in these files goes to a file of the build.
 
 The owner gave these rules on 2026-12-16:
 
-- During 0.x, the site has the version `latest`, at the root of the site. It comes
-  from the newest release tag of `oathid/oathid`. The folder is `upstream/latest`.
-- The version `v0.1` stays as an archive, at `/v0.1/`. The sync does not copy it
-  again. The version menu shows "archive" next to it.
+- During 0.x, the site has only the version `latest`, at the root of the site. It
+  comes from the newest release tag of `oathid/oathid`. The folder is
+  `upstream/latest`. The command `scripts/sync.sh` refuses a 0.x line.
 - From 1.0, the site has one version for each minor line, for example `v1.0` and
   `v1.1`. Each line comes from its newest release tag. The folder is
   `upstream/vX.Y`, and the newest line is at the root of the site.

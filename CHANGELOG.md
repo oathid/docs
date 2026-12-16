@@ -15,8 +15,7 @@ The format obeys [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
 - `docsync`: it copies the user docs, the error pages and the OpenAPI documents from
   the code repositories. It also copies the package READMEs and the changelogs. Then it
   makes the pages from them. The API reference comes from the OpenAPI documents.
-- Versions of the docs: one version for each supported server line, with a version
-  menu and a search index for each version.
+- Versions of the docs, with a search index for each version.
 - The written guides: deploy with Docker Compose, tenants and clients, theming and
   translations.
 - The written reference and concepts: the configuration, the architecture, the
@@ -35,13 +34,17 @@ The format obeys [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- The versions of the docs obey the owner ruling of 2026-12-16. During 0.x, the
-  version `latest` at the root of the site comes from the newest release tag of
-  `oathid/oathid`, never from `main`. The version `v0.1` stays as an archive, and the
-  version menu shows "archive" next to it. From 1.0, the site has one version for each
-  minor line.
+- The versions of the docs obey the owner ruling of 2026-12-16. During 0.x, the site
+  has only the version `latest`, at the root of the site. It comes from the newest
+  release tag of `oathid/oathid`, never from `main`. From 1.0, the site has one version
+  for each minor line.
 - The workflow "Docs sync" copies the docs of each new release each hour. It opens a
   pull request with auto-merge.
+
+### Removed
+
+- The version `v0.1` (the archive at `/v0.1/`) and the version menu. A request for a
+  URL below `/v0.1/` gets the 404 page.
 
 ### Fixed
 
