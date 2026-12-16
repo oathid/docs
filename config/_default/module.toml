@@ -33,11 +33,4 @@ target = "content"
 languages = ["en"]
 versions = ["latest"]
 
-[[mounts]]
-source = "generated/v0.1"
-target = "content"
-[mounts.sites.matrix]
-languages = ["en"]
-versions = ["v0.1"]
-
 # END versions

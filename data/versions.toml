@@ -3,6 +3,3 @@
 
 ["latest"]
 release = "v0.33.9"
-
-["v0.1"]
-archive = true
