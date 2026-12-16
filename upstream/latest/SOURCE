@@ -60,8 +60,8 @@ sources:
         - docs/how-to/verify-signatures.md
     - key: sdk-node
       repository: oathid/sdk-node
-      ref: v0.28.0
-      commit: 152c4036d4e6420de16fc6b5272af1df94b1eeac
+      ref: v0.29.0
+      commit: 6c48d8f5b2413385dcadd36fba751fabb7eb55b2
       license: Apache-2.0
       files:
         - packages/elements/README.md
