@@ -147,7 +147,7 @@ When you update Hextra, copy each new file and apply the change again.
 | `layouts/_partials/sidebar.html` | The sidebar landmark has a label |
 | `layouts/_partials/components/page-context-menu.html` | The accessible name of the button "Copy page" is the label on the screen |
 | `layouts/home.llms.txt`, `layouts/page.markdown.md`, `layouts/section.markdown.md` | The files for AI agents, with links to the Markdown versions |
-| `layouts/404.html` | The page has a title |
+| `layouts/404.html` | The page has a title and a link to the start page |
 | `assets/css/custom.css` | The brand colors, and code colors with a contrast of WCAG 2.2 level AA |
 
 ## Changes to main

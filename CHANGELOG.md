@@ -49,5 +49,6 @@ The format obeys [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
   versions, the URL of a card link had the version two times.
 - The dark mode: the code token "error" had a light background, with a contrast of
   2.19:1. The dark mode removes that background.
+- The 404 page had no link to the other pages. It has a link to the start page.
 
 [Unreleased]: https://github.com/oathid/docs/commits/main
