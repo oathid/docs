@@ -9,6 +9,75 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
 
 ## [Unreleased]
 
+## [0.33.2] - 2026-12-16
+
+### Fixed
+
+- A `PATCH` of a client that changes `token_endpoint_auth_method` from `none` or
+  `private_key_jwt` to `client_secret_basic` or `client_secret_post` makes a client
+  secret. The response contains `client_secret` one time only. Before this change,
+  the client had no secret until a secret rotation.
+- A change between `client_secret_basic` and `client_secret_post` keeps the secret.
+  A change to `none` or `private_key_jwt` deletes the secret.
+- The audit event `client.updated` records the change of the method (`method_from`
+  and `method_to`) and the action on the secret (`secret`: `created` or `deleted`).
+  It never contains the secret.
+
+## [0.33.1] - 2026-12-16
+
+### Changed
+
+- An API key of the role `tenant_admin`, `support_agent` or `auditor` gets access to
+  all tenants only with the value `tenant_ids` = `["*"]`. `"*"` must be the only
+  item. A key without tenants gets no tenant: `GET /admin/v1/tenants` gives an empty
+  list, and a request to a tenant gives `404 not_found`. `GET /admin/v1/api-keys`,
+  `GET /admin/v1/me` and the audit events of the keys give `["*"]` for such a key.
+- `POST /admin/v1/api-keys` refuses a key of these roles without tenants (`400`,
+  code `required`). It also refuses `"*"` together with a tenant ID (code
+  `not_permitted`). An owner key does not change. A client that makes keys of
+  these roles without tenants must send `["*"]` or a list of tenants.
+- Migration 0015 gives the value `["*"]` to each existing key of these roles with an
+  empty list, also to a revoked key. Thus no key loses access. After the migration,
+  the database refuses a key of these roles without tenants.
+- After a rollback to an earlier release, the database refuses a new API key of
+  the roles `tenant_admin`, `support_agent` or `auditor` with an empty
+  `tenant_ids`. Thus that release cannot make such a key. Give a list of tenants,
+  or install this release again.
+
+## [0.33.0] - 2026-12-16
+
+### Added
+
+- Clients can use the authentication method `client_secret_post` (RFC 6749, section
+  2.3.1). The client sends `client_id` and `client_secret` in the form body of the
+  token request and of the revocation request. The Admin API accepts
+  `client_secret_post` in `token_endpoint_auth_method`. A client with this method
+  gets a secret one time in the create response, and the secret rotation works. The
+  discovery document lists the method. As for each client, PKCE (S256) is necessary.
+
+### Changed
+
+- A client must use the authentication method of its registration. A different
+  method gets `invalid_client`. A token request or a revocation request with more
+  than one method gets `invalid_request` with status 400. An example is an HTTP
+  Basic header and a `client_secret` in the form body. Before this change, that
+  request got `invalid_client` with status 401. A `client_secret` in the URL gets
+  `invalid_request`.
+
+## [0.32.1] - 2026-12-16
+
+### Changed
+
+- Each release also writes its cosign signatures to Rekor, the public transparency log
+  of Sigstore. Next to each `.sig` file, the release has a `.bundle` file with the proof
+  of the log entry. The guide `docs/how-to/verify-signatures.md` tells how to examine a
+  signature with the public key and with its log entry.
+- An API key with the role `support_agent` reads only a summary of each tenant:
+  `id`, `slug`, `name`, `issuer` and `ui_url` (schema `TenantSummary`). The summary
+  has no `settings`, no `warnings`, no `domain` and no times. The read of one tenant by
+  this role has no `ETag` header. The roles `owner`, `tenant_admin` and `auditor`
+  read the full tenant as before.
+
 ## [0.32.0] - 2026-12-16
 
 ### Changed
@@ -1041,7 +1110,11 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
 - A Compose stack with an observability profile, and the quickstart.
 - Binaries for Linux and macOS, the image `ghcr.io/oathid/oathid` and SBOMs.
 
-[Unreleased]: https://github.com/oathid/oathid/compare/v0.32.0...HEAD
+[Unreleased]: https://github.com/oathid/oathid/compare/v0.33.2...HEAD
+[0.33.2]: https://github.com/oathid/oathid/compare/v0.33.1...v0.33.2
+[0.33.1]: https://github.com/oathid/oathid/compare/v0.33.0...v0.33.1
+[0.33.0]: https://github.com/oathid/oathid/compare/v0.32.1...v0.33.0
+[0.32.1]: https://github.com/oathid/oathid/compare/v0.32.0...v0.32.1
 [0.32.0]: https://github.com/oathid/oathid/compare/v0.31.1...v0.32.0
 [0.31.1]: https://github.com/oathid/oathid/compare/v0.31.0...v0.31.1
 [0.31.0]: https://github.com/oathid/oathid/compare/v0.30.0...v0.31.0
