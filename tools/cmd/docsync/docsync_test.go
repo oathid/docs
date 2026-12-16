@@ -273,9 +273,23 @@ func TestGenerateAndCheck(t *testing.T) {
 	}
 }
 
+// isolateGit removes the variables that point git to a repository. A git hook
+// sets GIT_DIR, for example in a worktree. Without this, "git -C <temp dir>"
+// operates on the repository of the hook.
+func isolateGit(t *testing.T) {
+	t.Helper()
+	for _, v := range []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_PREFIX"} {
+		t.Setenv(v, "")
+		if err := os.Unsetenv(v); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 // TestServerRef makes a repository with release tags and gives the ref of
 // each version of the site.
 func TestServerRef(t *testing.T) {
+	isolateGit(t)
 	dir := t.TempDir()
 	git := func(args ...string) {
 		t.Helper()
@@ -284,7 +298,10 @@ func TestServerRef(t *testing.T) {
 		}
 	}
 	git("init", "-q")
-	git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "x")
+	if top, err := gitOutput(dir, "rev-parse", "--show-toplevel"); err != nil || !strings.HasSuffix(strings.TrimSpace(string(top)), filepath.Base(dir)) {
+		t.Fatalf("git does not operate in the temporary folder: %q, %v", top, err)
+	}
+	git("-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "x")
 	for _, tag := range []string{"v0.1.0", "v0.2.0", "v0.10.0", "v0.10.1-rc.1"} {
 		git("tag", tag)
 	}
