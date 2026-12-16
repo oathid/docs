@@ -200,6 +200,22 @@ func TestVersionOrderAndConfig(t *testing.T) {
 	if !strings.Contains(cfg, "[\"v0.10\"]\nweight = 1") || !strings.Contains(cfg, "[\"v0.9\"]\nweight = 2") {
 		t.Errorf("versionsConfig:\n%s", cfg)
 	}
+	labels := string(versionLabels([]string{"latest", "v0.1"}, map[string]string{"latest": "v0.31.0", "v0.1": "origin/main"}))
+	if !strings.Contains(labels, "[\"latest\"]\nrelease = \"v0.31.0\"") || !strings.Contains(labels, "[\"v0.1\"]\narchive = true") {
+		t.Errorf("versionLabels:\n%s", labels)
+	}
+	if labels := string(versionLabels([]string{"v1.1", "v1.0"}, nil)); strings.Contains(labels, "[") {
+		t.Errorf("versionLabels gave labels for 1.x lines:\n%s", labels)
+	}
+	root := t.TempDir()
+	for _, d := range []string{"v0.1", "v0.10", "latest", "shared", "v0.9"} {
+		if err := os.MkdirAll(filepath.Join(root, "upstream", d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if vs, err := versions(root); err != nil || strings.Join(vs, " ") != "latest v0.10 v0.9 v0.1" {
+		t.Errorf("versions = %v, %v", vs, err)
+	}
 	out, err := replaceBlock([]byte("a\n"+beginVersions+"\nold\n"+endVersions+"\nb\n"), "new")
 	if err != nil || string(out) != "a\n"+beginVersions+"\nnew\n"+endVersions+"\nb\n" {
 		t.Errorf("replaceBlock = %q, %v", out, err)
@@ -241,6 +257,7 @@ func TestGenerateAndCheck(t *testing.T) {
 		"generated/v0.1/sdk/node/flow.md",
 		"generated/shared/release-notes/server.md",
 		versionsFile,
+		versionsData,
 	} {
 		if _, err := os.Stat(filepath.Join(root, p)); err != nil {
 			t.Errorf("missing %s", p)
@@ -253,6 +270,58 @@ func TestGenerateAndCheck(t *testing.T) {
 	write("generated/v0.1/extra.md", "not generated\n")
 	if err := check(root); err == nil || !strings.Contains(err.Error(), "not generated: generated/v0.1/extra.md") {
 		t.Errorf("check did not find the extra file: %v", err)
+	}
+}
+
+// isolateGit removes the variables that point git to a repository. A git hook
+// sets GIT_DIR, for example in a worktree. Without this, "git -C <temp dir>"
+// operates on the repository of the hook.
+func isolateGit(t *testing.T) {
+	t.Helper()
+	for _, v := range []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_PREFIX"} {
+		t.Setenv(v, "")
+		if err := os.Unsetenv(v); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// TestServerRef makes a repository with release tags and gives the ref of
+// each version of the site.
+func TestServerRef(t *testing.T) {
+	isolateGit(t)
+	dir := t.TempDir()
+	git := func(args ...string) {
+		t.Helper()
+		if _, err := gitOutput(dir, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	git("init", "-q")
+	if top, err := gitOutput(dir, "rev-parse", "--show-toplevel"); err != nil || !strings.HasSuffix(strings.TrimSpace(string(top)), filepath.Base(dir)) {
+		t.Fatalf("git does not operate in the temporary folder: %q, %v", top, err)
+	}
+	git("-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "x")
+	for _, tag := range []string{"v0.1.0", "v0.2.0", "v0.10.0", "v0.10.1-rc.1"} {
+		git("tag", tag)
+	}
+	if ref, err := serverRef(dir, "latest"); err != nil || ref != "v0.10.0" {
+		t.Errorf("serverRef(latest) = %q, %v, want v0.10.0", ref, err)
+	}
+	if _, err := serverRef(dir, "v0.1"); err == nil || !strings.Contains(err.Error(), "archive") {
+		t.Errorf("serverRef(v0.1) copied an archive: %v", err)
+	}
+	for _, tag := range []string{"v1.0.0", "v1.1.0", "v1.1.2"} {
+		git("tag", tag)
+	}
+	if _, err := serverRef(dir, "latest"); err == nil || !strings.Contains(err.Error(), "one version for each minor line") {
+		t.Errorf("serverRef(latest) after 1.0 gave no error: %v", err)
+	}
+	if ref, err := serverRef(dir, "v1.1"); err != nil || ref != "v1.1.2" {
+		t.Errorf("serverRef(v1.1) = %q, %v, want v1.1.2", ref, err)
+	}
+	if isVersion("v1") || isVersion("main") || !isVersion("latest") || !isVersion("v1.0") {
+		t.Error("isVersion accepts an incorrect name")
 	}
 }
 

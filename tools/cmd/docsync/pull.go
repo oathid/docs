@@ -38,6 +38,9 @@ type source struct {
 	Files      []string `yaml:"files"`
 }
 
+// latestVersion is the version of the site for the newest 0.x release.
+const latestVersion = "latest"
+
 // The files that pull copies. The patterns use path.Match.
 var (
 	versionFiles = map[string][]string{
@@ -54,8 +57,8 @@ var (
 )
 
 func pull(root string, o pullOptions) error {
-	if !versionLine.MatchString(o.version) {
-		return fmt.Errorf("give -version as vMAJOR.MINOR, for example v0.1 (got %q)", o.version)
+	if !isVersion(o.version) {
+		return fmt.Errorf("give -version as latest or vMAJOR.MINOR, for example v1.0 (got %q)", o.version)
 	}
 	dirs := map[string]string{
 		"oathid":   or(o.oathidDir, filepath.Join(root, "..", "oathid")),
@@ -151,23 +154,35 @@ func describeSources(sf sourceFile) string {
 	return strings.Join(parts, ", ")
 }
 
-// serverRef gives the ref of the server docs for a version line. The docs of
-// the newest line come from the main branch: with continuous releases (record
-// 0018), main holds the newest release and changes that make no release, for
-// example docs and build changes. An older line uses its newest tag.
-func serverRef(dir, line string) (string, error) {
-	newestLine, err := newestTag(dir, "v*")
+// isVersion tells if a name is a version of the site: latest or vX.Y.
+func isVersion(name string) bool {
+	return name == latestVersion || versionLine.MatchString(name)
+}
+
+// serverRef gives the release tag of the server docs for a version of the
+// site (owner ruling of 2026-12-16). The docs never come from main, because
+// main can hold changes that have no release.
+//   - During 0.x, the version latest comes from the newest release tag.
+//   - The 0.x lines, for example v0.1, are archives. The sync does not copy
+//     them again.
+//   - From 1.0, each minor line vX.Y is a version, from the newest tag of
+//     that line. Then the sync refuses latest, and the maintainers change the
+//     site to one version for each minor line (README).
+func serverRef(dir, version string) (string, error) {
+	newest, err := newestTag(dir, "v*")
 	if err != nil {
 		return "", err
 	}
-	if strings.HasPrefix(newestLine, line+".") {
-		for _, ref := range []string{"origin/main", "main"} {
-			if _, err := revParse(dir, ref); err == nil {
-				return ref, nil
-			}
+	if version == latestVersion {
+		if !strings.HasPrefix(newest, "v0.") {
+			return "", fmt.Errorf("the newest release is %s: from 1.0, the site has one version for each minor line. Read \"Versions of the docs\" in the README", newest)
 		}
+		return newest, nil
 	}
-	return newestTag(dir, line+".*")
+	if strings.HasPrefix(version, "v0.") {
+		return "", fmt.Errorf("%s is an archive: during 0.x, copy the newest release with -version latest, or give the ref with -oathid-ref", version)
+	}
+	return newestTag(dir, version+".*")
 }
 
 var releaseTag = regexp.MustCompile(`^v\d+\.\d+\.\d+$`)

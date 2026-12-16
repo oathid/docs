@@ -10,9 +10,12 @@ This file is for AI agents that change the code or the text of this repository. 
   checks of the ruleset pass. The README gives the names of the checks.
 - Do not rename a CI job without the maintainers. The ruleset uses the job names.
 - Do not change the files in `upstream/` or `generated/` by hand. Change the source in
-  `oathid/oathid` or `oathid/sdk-node`, then run `scripts/sync.sh -version vX.Y`.
-- Do not change `config/_default/versions.toml` or the versions block of
-  `config/_default/module.toml`. `docsync` writes them.
+  `oathid/oathid` or `oathid/sdk-node`. After its release, the workflow "Docs sync"
+  copies it. To copy it by hand, run `scripts/sync.sh -version latest`.
+- Do not change `config/_default/versions.toml`, `data/versions.toml` or the versions
+  block of `config/_default/module.toml`. `docsync` writes them.
+- Do not copy the archive `upstream/v0.1` again. The README gives the rules of the
+  versions.
 - Do not add `.js`, `.mjs` or `.cjs` files, and do not add Node.js tooling. The tools are
   Go programs in `tools/` and POSIX shell scripts in `scripts/`.
 - Do not load scripts, styles or fonts from a third party in the site.
@@ -28,7 +31,7 @@ This file is for AI agents that change the code or the text of this repository. 
 | Task | Command |
 |---|---|
 | Show the site | `hugo server` |
-| Copy the sources again | `scripts/sync.sh -version v0.1` |
+| Copy the sources again | `scripts/sync.sh -version latest` |
 | Make the pages again from `upstream/` | `scripts/sync.sh generate` |
 | Go tests and the check of the generated pages | `scripts/hooks/go-checks.sh` |
 | Build, links and accessibility | `scripts/check-site.sh` |

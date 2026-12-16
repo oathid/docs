@@ -1,0 +1,67 @@
+# The source of the copies in this folder. Do not change it by hand: run scripts/sync.sh.
+sources:
+    - key: oathid
+      repository: oathid/oathid
+      ref: v0.31.1
+      commit: 9b0a4278337f69186bbb71b6d89482c15053203e
+      license: Apache-2.0
+      files:
+        - api/openapi/admin.yaml
+        - api/openapi/events.yaml
+        - api/openapi/flow.yaml
+        - api/openapi/hooks.yaml
+        - docs/errors/README.md
+        - docs/errors/conflict.md
+        - docs/errors/consent_not_supported.md
+        - docs/errors/csrf_invalid.md
+        - docs/errors/email_code_locked.md
+        - docs/errors/first_party_required.md
+        - docs/errors/flow_disabled.md
+        - docs/errors/flow_expired.md
+        - docs/errors/flow_not_active.md
+        - docs/errors/forbidden.md
+        - docs/errors/idempotency_key_reused.md
+        - docs/errors/identifier_taken.md
+        - docs/errors/internal_error.md
+        - docs/errors/invalid_client.md
+        - docs/errors/invalid_request.md
+        - docs/errors/invalid_return_to.md
+        - docs/errors/method_not_allowed.md
+        - docs/errors/not_found.md
+        - docs/errors/payload_too_large.md
+        - docs/errors/pkce_required.md
+        - docs/errors/precondition_failed.md
+        - docs/errors/precondition_required.md
+        - docs/errors/rate_limited.md
+        - docs/errors/reauthentication_required.md
+        - docs/errors/service_unavailable.md
+        - docs/errors/step_mismatch.md
+        - docs/errors/unauthenticated.md
+        - docs/errors/unsupported_media_type.md
+        - docs/errors/validation_failed.md
+        - docs/how-to/breached-passwords.md
+        - docs/how-to/custom-binary.md
+        - docs/how-to/enterprise-sign-in.md
+        - docs/how-to/import-identities.md
+        - docs/how-to/ldap-directory.md
+        - docs/how-to/native-app-passkeys.md
+        - docs/how-to/observability.md
+        - docs/how-to/quickstart.md
+        - docs/how-to/rate-limits.md
+        - docs/how-to/release-signing-setup.md
+        - docs/how-to/saml-sign-in.md
+        - docs/how-to/sms-codes.md
+        - docs/how-to/social-sign-in.md
+        - docs/how-to/step-up.md
+        - docs/how-to/tenant-secrets.md
+        - docs/how-to/trusted-proxies.md
+        - docs/how-to/verify-signatures.md
+    - key: sdk-node
+      repository: oathid/sdk-node
+      ref: v0.25.0
+      commit: 4cce8f0b6dee37b24304667e5d1d848a23d68c1a
+      license: Apache-2.0
+      files:
+        - packages/elements/README.md
+        - packages/flow/README.md
+        - packages/theme/README.md

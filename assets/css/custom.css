@@ -209,8 +209,11 @@ html:not(.dark) .highlight .chroma .w {
   color: #6e6e6e;
 }
 
+/* The light rule of .err also gives a light background, and the dark mode keeps it. Thus
+   the dark mode removes the background. */
 .dark .highlight .chroma .err {
   color: #f85a53;
+  background-color: transparent;
 }
 
 .dark .highlight .chroma .w {
