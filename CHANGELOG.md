@@ -33,6 +33,16 @@ The format obeys [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
 - The accessibility check of CI. It uses the rule set `WCAG_2_2` of the IBM Equal
   Access engine, in the light and dark modes.
 
+### Changed
+
+- The versions of the docs obey the owner ruling of 2026-12-16. During 0.x, the
+  version `latest` at the root of the site comes from the newest release tag of
+  `oathid/oathid`, never from `main`. The version `v0.1` stays as an archive, and the
+  version menu shows "archive" next to it. From 1.0, the site has one version for each
+  minor line.
+- The workflow "Docs sync" copies the docs of each new release each hour. It opens a
+  pull request with auto-merge.
+
 ### Fixed
 
 - The files for AI agents: some versions are not at the root of the site. In these

@@ -42,6 +42,7 @@ scripts/check-site.sh
 | Path | Contents |
 |---|---|
 | `config/_default/` | The configuration of Hugo and of the theme. `versions.toml` and the versions block of `module.toml` are generated. |
+| `data/` | `versions.toml`: the labels of the version menu. `docsync` makes this file. |
 | `content/en/` | The written pages, in English. A new language goes to `content/<lang>/`. |
 | `upstream/` | Exact copies from the code repositories, with a `SOURCE` file in each folder. Do not change them by hand. |
 | `generated/` | The pages that `docsync` makes from `upstream/`. Do not change them by hand. |
@@ -65,18 +66,18 @@ from the OpenAPI documents, thus hand edits are not necessary.
 | `oathid/sdk-node`: `packages/*/README.md` | The pages of the packages |
 | `CHANGELOG.md` of the two repositories | The release notes |
 
-To copy the sources again, clone `oathid/oathid` and `oathid/sdk-node` next to this
+The workflow "Docs sync" (`.github/workflows/sync.yml`) copies the sources each hour.
+To copy them by hand, clone `oathid/oathid` and `oathid/sdk-node` next to this
 repository. Then run this command:
 
 ```bash
-scripts/sync.sh -version v0.1
+scripts/sync.sh -version latest
 ```
 
 The command reads the files from git, not from the working trees of the checkouts:
 
-- The server docs of the newest version line come from `origin/main`. An older line
-  uses its newest tag. With continuous releases, `main` holds the newest release and
-  the changes that make no release, for example a change of the docs.
+- The server docs come from the newest release tag of `oathid/oathid`, never from
+  `main`. `main` can hold changes that have no release.
 - The SDK docs come from the newest release tag of `oathid/sdk-node`, because the SDK
   has its own version line.
 - The release notes come from `origin/main` of each repository.
@@ -103,13 +104,29 @@ in these files goes to a file of the build.
 
 ## Versions of the docs
 
-Each folder `upstream/vX.Y` is one version of the docs, for the server line `X.Y`. The
-newest version is at the root of the site. Each other version is at `/vX.Y/`, with a
-menu next to the logo. The policy of the owner is "supported lines only": keep a
-version only while its server line has support.
+The owner gave these rules on 2026-12-16:
 
-- To add a version, run `scripts/sync.sh -version vX.Y`.
-- To remove a version, remove its folder `upstream/vX.Y`, and run
+- During 0.x, the site has the version `latest`, at the root of the site. It comes
+  from the newest release tag of `oathid/oathid`. The folder is `upstream/latest`.
+- The version `v0.1` stays as an archive, at `/v0.1/`. The sync does not copy it
+  again. The version menu shows "archive" next to it.
+- From 1.0, the site has one version for each minor line, for example `v1.0` and
+  `v1.1`. Each line comes from its newest release tag. The folder is
+  `upstream/vX.Y`, and the newest line is at the root of the site.
+
+At this time, the tools have only the 0.x part. From the first 1.0 release,
+`scripts/sync.sh -version latest` stops with an error, and the workflow "Docs sync"
+stops with it. Then the maintainers change the site to the 1.0 rules: they copy each line with
+`scripts/sync.sh -version vX.Y`, and remove `upstream/latest`.
+
+The workflow "Docs sync" runs each hour, and a `repository_dispatch` of the type
+`oathid-release` also starts it. If the copy is different from `main`, the workflow
+pushes the branch `docs/sync-latest` and opens a pull request with auto-merge. CI does
+the checks, and the merge deploys the site. The workflow uses the GitHub App of the
+project, because a pull request of `GITHUB_TOKEN` starts no CI. Without the app, the
+workflow gives a notice and does nothing.
+
+- To remove a version, remove its folder in `upstream/`, and run
   `scripts/sync.sh generate`.
 
 The written pages in `content/en/` apply to all versions. A page can give its versions
@@ -172,6 +189,8 @@ These repository variables and secrets control the build and the deploy:
 | `CLOUDFLARE_ACCOUNT_ID` | Variable | The ID of the Cloudflare account |
 | `CLOUDFLARE_PAGES_PROJECT` | Variable | The name of the Pages project. The default is `oathid-docs`. |
 | `CLOUDFLARE_API_TOKEN` | Secret | An API token with the permission "Cloudflare Pages: Edit" for the account |
+| `OATHID_APP_CLIENT_ID` | Variable | The client ID of the GitHub App of the project, for the workflow "Docs sync" |
+| `OATHID_APP_PRIVATE_KEY` | Secret | The private key of that app. The app must have an installation for this repository, with write access to the contents and the pull requests. |
 
 To deploy without a new commit, start the workflow by hand:
 

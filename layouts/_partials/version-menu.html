@@ -1,11 +1,13 @@
 {{- /*
-  The version of the docs. Each folder upstream/vX.Y is one version (Hugo
-  versions dimension). With more than one version, a disclosure menu without
-  JavaScript links to the same page in each version, else to the home page of
-  that version.
+  The version of the docs. Each folder upstream/latest or upstream/vX.Y is one
+  version (Hugo versions dimension). With more than one version, a disclosure
+  menu without JavaScript links to the same page in each version, else to the
+  home page of that version. data/versions.toml (docsync) gives the release of
+  the version latest and the archive versions.
 */ -}}
 {{- $page := . -}}
 {{- $sites := where hugo.Sites "Language.Lang" site.Language.Lang -}}
+{{- $labels := hugo.Data.versions | default dict -}}
 {{- if gt (len $sites) 1 -}}
   <details class="oathid-version-menu">
     <summary><span class="oathid-sr-only">{{ T "changeVersion" }}: </span>{{ site.Version.Name }}</summary>
@@ -16,9 +18,15 @@
         {{- range $page.Rotate "version" -}}
           {{- if eq .Site.Version.Name $name -}}{{- $link = .RelPermalink -}}{{- end -}}
         {{- end -}}
+        {{- $suffix := "" -}}
+        {{- if .Version.IsDefault -}}{{- $suffix = T "currentVersion" -}}{{- end -}}
+        {{- with index $labels $name -}}
+          {{- if .archive -}}{{- $suffix = T "archiveVersion" -}}{{- end -}}
+          {{- with .release -}}{{- $suffix = . -}}{{- end -}}
+        {{- end -}}
         <li>
           <a href="{{ $link }}"{{ if eq $name site.Version.Name }} aria-current="page"{{ end }}>
-            {{- $name -}}{{- if .Version.IsDefault }} ({{ T "currentVersion" }}){{ end -}}
+            {{- $name -}}{{- with $suffix }} ({{ . }}){{ end -}}
           </a>
         </li>
       {{- end -}}

@@ -27,8 +27,10 @@ Each page has the link "Edit this page". It opens the source of the page.
 - A copied page comes from a code repository. These pages are the quickstart, the
   guides in `docs/how-to/`, the error pages and the API reference. The package pages
   and the release notes are also copied pages. Change a copied page in its code
-  repository. After the merge, run `scripts/sync.sh -version vX.Y` here, and commit
-  `upstream/` and `generated/` together.
+  repository. The site shows the change after the next release of that repository:
+  the workflow "Docs sync" copies it. To copy it by hand, run
+  `scripts/sync.sh -version latest` here, and commit `upstream/`, `generated/` and the
+  generated configuration together.
 
 Do not change the files in `upstream/` or `generated/` by hand. The pre-commit hook
 and CI fail if a generated file does not agree with `upstream/`.

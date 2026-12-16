@@ -1,21 +1,23 @@
 // Command docsync copies the user docs of the OathID code repositories into
 // the site and makes the pages of the site from them.
 //
-//	docsync pull -version v0.1 [-oathid DIR] [-sdk-node DIR] [-oathid-ref REF] [-sdk-node-ref REF] [-changelog-ref REF]
+//	docsync pull -version latest|vX.Y [-oathid DIR] [-sdk-node DIR] [-oathid-ref REF] [-sdk-node-ref REF] [-changelog-ref REF]
 //	docsync generate
 //	docsync check
 //
 // pull reads the files from git objects of the sibling checkouts, not from
-// their working trees. The server docs of the newest version line come from
-// origin/main, and of an older line from its newest tag. The SDK docs come
-// from the newest release tag of sdk-node, because the SDK has its own
-// version line (record 0018). It writes the copies without changes into
+// their working trees. During 0.x, the server docs of the version latest come
+// from the newest release tag, and the 0.x lines are archives. From 1.0, a
+// line vX.Y comes from its newest tag. The docs never come from main. The SDK
+// docs come from the newest release tag of sdk-node, because the SDK has its
+// own version line (record 0018). It writes the copies without changes into
 // upstream/<version>/ and upstream/shared/, with a SOURCE file in each folder.
 // Then it runs generate.
 //
 // generate makes the pages in generated/ from upstream/, and the version
-// configuration in config/_default/. Each folder upstream/vX.Y is one
-// version of the docs. The newest version is the default version.
+// configuration in config/_default/ and data/. Each folder upstream/latest or
+// upstream/vX.Y is one version of the docs. latest, else the newest line, is
+// the default version.
 //
 // check runs generate in memory and fails if the committed files are
 // different. The pre-commit hook and CI run it. Thus a hand edit of a
@@ -48,7 +50,7 @@ func run(args []string) error {
 	root := fs.String("root", "", "the root of the docs repository (default: the git top level of the current folder)")
 	var p pullOptions
 	if command == "pull" {
-		fs.StringVar(&p.version, "version", "", "the version line of the docs, for example v0.1")
+		fs.StringVar(&p.version, "version", "", "the version of the docs: latest (the newest 0.x release), or a line vX.Y from 1.0")
 		fs.StringVar(&p.oathidDir, "oathid", "", "the checkout of oathid/oathid (default: ../oathid next to the root)")
 		fs.StringVar(&p.sdkNodeDir, "sdk-node", "", "the checkout of oathid/sdk-node (default: ../sdk-node next to the root)")
 		fs.StringVar(&p.oathidRef, "oathid-ref", "", "the git ref in oathid (default: origin/main for the newest version line, else the newest tag of the line)")
