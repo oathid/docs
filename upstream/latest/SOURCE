@@ -2,8 +2,8 @@
 sources:
     - key: oathid
       repository: oathid/oathid
-      ref: v0.36.0
-      commit: ad275d881844d1ffc8cff762f5b2c5c0ad9ac8b3
+      ref: v0.37.0
+      commit: bbaf691f8b10d9a00394c631d34667ea89ade24a
       license: Apache-2.0
       files:
         - api/openapi/admin.yaml
