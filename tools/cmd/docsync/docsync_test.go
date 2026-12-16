@@ -209,6 +209,15 @@ func TestVersionOrderAndConfig(t *testing.T) {
 	if vs, err := versions(root); err != nil || strings.Join(vs, " ") != "latest v1.10 v1.9 v1.1" {
 		t.Errorf("versions = %v, %v", vs, err)
 	}
+	zero := t.TempDir()
+	for _, d := range []string{"latest", "v0.1"} {
+		if err := os.MkdirAll(filepath.Join(zero, "upstream", d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if vs, err := versions(zero); err == nil || !strings.Contains(err.Error(), "upstream/v0.1 is a 0.x line") {
+		t.Errorf("versions accepted a 0.x folder: %v, %v", vs, err)
+	}
 	out, err := replaceBlock([]byte("a\n"+beginVersions+"\nold\n"+endVersions+"\nb\n"), "new")
 	if err != nil || string(out) != "a\n"+beginVersions+"\nnew\n"+endVersions+"\nb\n" {
 		t.Errorf("replaceBlock = %q, %v", out, err)

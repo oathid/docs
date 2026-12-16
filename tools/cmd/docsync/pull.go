@@ -60,7 +60,7 @@ func pull(root string, o pullOptions) error {
 	if !isVersion(o.version) {
 		return fmt.Errorf("give -version as latest or vMAJOR.MINOR, for example v1.0 (got %q)", o.version)
 	}
-	if strings.HasPrefix(o.version, "v0.") {
+	if isZeroLine(o.version) {
 		return fmt.Errorf("%s is a 0.x line: the site has no 0.x lines. During 0.x, copy the newest release with -version latest", o.version)
 	}
 	dirs := map[string]string{
@@ -160,6 +160,12 @@ func describeSources(sf sourceFile) string {
 // isVersion tells if a name is a version of the site: latest or vX.Y.
 func isVersion(name string) bool {
 	return name == latestVersion || versionLine.MatchString(name)
+}
+
+// isZeroLine tells if a name is a 0.x line, for example v0.1. During 0.x, the
+// site has only the version latest, thus the site has no 0.x lines.
+func isZeroLine(name string) bool {
+	return strings.HasPrefix(name, "v0.")
 }
 
 // serverRef gives the release tag of the server docs for a version of the

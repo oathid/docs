@@ -132,7 +132,7 @@ func readFolder(root, name string) (upstreamFolder, error) {
 }
 
 // versions gives the version folders in upstream/: latest first, then the
-// folders vX.Y, the newest first.
+// folders vX.Y, the newest first. A folder of a 0.x line is an error.
 func versions(root string) ([]string, error) {
 	entries, err := os.ReadDir(filepath.Join(root, "upstream"))
 	if err != nil {
@@ -146,6 +146,9 @@ func versions(root string) ([]string, error) {
 		case e.Name() == latestVersion:
 			latest = true
 		case versionLine.MatchString(e.Name()):
+			if isZeroLine(e.Name()) {
+				return nil, fmt.Errorf("upstream/%s is a 0.x line: the site has no 0.x lines. Remove the folder, and run scripts/sync.sh generate", e.Name())
+			}
 			vs = append(vs, e.Name())
 		}
 	}
