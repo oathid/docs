@@ -33,4 +33,11 @@ The format obeys [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
 - The accessibility check of CI. It uses the rule set `WCAG_2_2` of the IBM Equal
   Access engine, in the light and dark modes.
 
+### Fixed
+
+- The files for AI agents: some versions are not at the root of the site. In these
+  versions, the URL of a card link had the version two times.
+- The dark mode: the code token "error" had a light background, with a contrast of
+  2.19:1. The dark mode removes that background.
+
 [Unreleased]: https://github.com/oathid/docs/commits/main
