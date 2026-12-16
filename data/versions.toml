@@ -2,7 +2,7 @@
 # version menu (layouts/_partials/version-menu.html) shows these values.
 
 ["latest"]
-release = "v0.32.0"
+release = "v0.33.2"
 
 ["v0.1"]
 archive = true
