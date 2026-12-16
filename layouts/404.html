@@ -1,4 +1,4 @@
-{{- /* OathID: a copy of layouts/404.html of Hextra v0.13.0 (MIT). Change: the page has a title (WCAG 2.2 success criterion 2.4.2). When Hextra changes, copy the new file and apply the change again. */ -}}
+{{- /* OathID: a copy of layouts/404.html of Hextra v0.13.0 (MIT). Changes: the page has a title (WCAG 2.2 success criterion 2.4.2). The page has a link to the start page. When Hextra changes, copy the new file and apply the change again. */ -}}
 <!doctype html>
 <html lang="{{ .Site.Language.Lang | default "en" }}" dir="{{ partial "utils/hugo-compat/language-direction.html" .Site.Language | default "ltr" }}">
   <head>
@@ -41,6 +41,9 @@
       <div style="display: inline-block; text-align: left">
         <h2 style="font-size: 14px; font-weight: 400; line-height: 49px; margin: 0">This page could not be found.</h2>
       </div>
+      <p style="margin: 24px 0 0; font-size: 14px">
+        <a href="{{ site.Home.RelPermalink }}" style="color: inherit; text-decoration: underline">{{ T "startPageLink" }}</a>
+      </p>
     </main>
   </body>
 </html>

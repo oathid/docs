@@ -25,69 +25,6 @@ html.dark {
   border: 0;
 }
 
-.oathid-version,
-.oathid-version-menu summary {
-  font-size: 0.75rem;
-  font-weight: 600;
-  line-height: 1.25rem;
-  padding-inline: 0.5rem;
-  border: 1px solid #6b7280;
-  border-radius: 9999px;
-  color: #374151;
-}
-
-html.dark .oathid-version,
-html.dark .oathid-version-menu summary {
-  color: #e5e7eb;
-  border-color: #9ca3af;
-}
-
-.oathid-version-menu {
-  position: relative;
-}
-
-.oathid-version-menu summary {
-  cursor: pointer;
-  list-style: none;
-}
-
-.oathid-version-menu summary::-webkit-details-marker {
-  display: none;
-}
-
-.oathid-version-menu summary::after {
-  content: " ▾";
-}
-
-.oathid-version-menu ul {
-  position: absolute;
-  inset-inline-start: 0;
-  z-index: 30;
-  margin-top: 0.25rem;
-  padding: 0.25rem;
-  min-width: 10rem;
-  background: #fff;
-  border: 1px solid #d1d5db;
-  border-radius: 0.5rem;
-  list-style: none;
-}
-
-html.dark .oathid-version-menu ul {
-  background: #171717;
-  border-color: #404040;
-}
-
-.oathid-version-menu a {
-  display: block;
-  padding: 0.25rem 0.75rem;
-  border-radius: 0.25rem;
-  font-size: 0.875rem;
-}
-
-.oathid-version-menu a[aria-current="page"] {
-  font-weight: 600;
-}
-
 .oathid-source {
   margin-top: 3rem;
   font-size: 0.875rem;
@@ -100,13 +37,6 @@ html.dark .oathid-source {
 
 .oathid-source a {
   text-decoration: underline;
-}
-
-@media (forced-colors: active) {
-  .oathid-version,
-  .oathid-version-menu summary {
-    border-color: CanvasText;
-  }
 }
 
 /*

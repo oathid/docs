@@ -60,6 +60,9 @@ func pull(root string, o pullOptions) error {
 	if !isVersion(o.version) {
 		return fmt.Errorf("give -version as latest or vMAJOR.MINOR, for example v1.0 (got %q)", o.version)
 	}
+	if isZeroLine(o.version) {
+		return fmt.Errorf("%s is a 0.x line: the site has no 0.x lines. During 0.x, copy the newest release with -version latest", o.version)
+	}
 	dirs := map[string]string{
 		"oathid":   or(o.oathidDir, filepath.Join(root, "..", "oathid")),
 		"sdk-node": or(o.sdkNodeDir, filepath.Join(root, "..", "sdk-node")),
@@ -159,12 +162,17 @@ func isVersion(name string) bool {
 	return name == latestVersion || versionLine.MatchString(name)
 }
 
+// isZeroLine tells if a name is a 0.x line, for example v0.1. During 0.x, the
+// site has only the version latest, thus the site has no 0.x lines.
+func isZeroLine(name string) bool {
+	return strings.HasPrefix(name, "v0.")
+}
+
 // serverRef gives the release tag of the server docs for a version of the
 // site (owner ruling of 2026-12-16). The docs never come from main, because
 // main can hold changes that have no release.
-//   - During 0.x, the version latest comes from the newest release tag.
-//   - The 0.x lines, for example v0.1, are archives. The sync does not copy
-//     them again.
+//   - During 0.x, the site has only the version latest. It comes from the
+//     newest release tag.
 //   - From 1.0, each minor line vX.Y is a version, from the newest tag of
 //     that line. Then the sync refuses latest, and the maintainers change the
 //     site to one version for each minor line (README).
@@ -179,16 +187,13 @@ func serverRef(dir, version string) (string, error) {
 		}
 		return newest, nil
 	}
-	if strings.HasPrefix(version, "v0.") {
-		return "", fmt.Errorf("%s is an archive: during 0.x, copy the newest release with -version latest, or give the ref with -oathid-ref", version)
-	}
 	return newestTag(dir, version+".*")
 }
 
 var releaseTag = regexp.MustCompile(`^v\d+\.\d+\.\d+$`)
 
 // newestTag gives the newest release tag vX.Y.Z that matches a git pattern,
-// for example "v*" or "v0.1.*".
+// for example "v*" or "v1.0.*".
 func newestTag(dir, pattern string) (string, error) {
 	out, err := gitOutput(dir, "tag", "--list", pattern, "--sort=-v:refname")
 	if err != nil {

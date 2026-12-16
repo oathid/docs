@@ -193,28 +193,30 @@ func TestRenderSpecRefusesTypesTag(t *testing.T) {
 }
 
 func TestVersionOrderAndConfig(t *testing.T) {
-	if !versionLess("v0.9", "v0.10") || versionLess("v1.0", "v0.10") {
+	if !versionLess("v1.9", "v1.10") || versionLess("v2.0", "v1.10") {
 		t.Error("versionLess does not compare numbers")
 	}
-	cfg := string(versionsConfig([]string{"v0.10", "v0.9"}))
-	if !strings.Contains(cfg, "[\"v0.10\"]\nweight = 1") || !strings.Contains(cfg, "[\"v0.9\"]\nweight = 2") {
+	cfg := string(versionsConfig([]string{"v1.10", "v1.9"}))
+	if !strings.Contains(cfg, "[\"v1.10\"]\nweight = 1") || !strings.Contains(cfg, "[\"v1.9\"]\nweight = 2") {
 		t.Errorf("versionsConfig:\n%s", cfg)
 	}
-	labels := string(versionLabels([]string{"latest", "v0.1"}, map[string]string{"latest": "v0.31.0", "v0.1": "origin/main"}))
-	if !strings.Contains(labels, "[\"latest\"]\nrelease = \"v0.31.0\"") || !strings.Contains(labels, "[\"v0.1\"]\narchive = true") {
-		t.Errorf("versionLabels:\n%s", labels)
-	}
-	if labels := string(versionLabels([]string{"v1.1", "v1.0"}, nil)); strings.Contains(labels, "[") {
-		t.Errorf("versionLabels gave labels for 1.x lines:\n%s", labels)
-	}
 	root := t.TempDir()
-	for _, d := range []string{"v0.1", "v0.10", "latest", "shared", "v0.9"} {
+	for _, d := range []string{"v1.1", "v1.10", "latest", "shared", "v1.9"} {
 		if err := os.MkdirAll(filepath.Join(root, "upstream", d), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if vs, err := versions(root); err != nil || strings.Join(vs, " ") != "latest v0.10 v0.9 v0.1" {
+	if vs, err := versions(root); err != nil || strings.Join(vs, " ") != "latest v1.10 v1.9 v1.1" {
 		t.Errorf("versions = %v, %v", vs, err)
+	}
+	zero := t.TempDir()
+	for _, d := range []string{"latest", "v0.1"} {
+		if err := os.MkdirAll(filepath.Join(zero, "upstream", d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if vs, err := versions(zero); err == nil || !strings.Contains(err.Error(), "upstream/v0.1 is a 0.x line") {
+		t.Errorf("versions accepted a 0.x folder: %v, %v", vs, err)
 	}
 	out, err := replaceBlock([]byte("a\n"+beginVersions+"\nold\n"+endVersions+"\nb\n"), "new")
 	if err != nil || string(out) != "a\n"+beginVersions+"\nnew\n"+endVersions+"\nb\n" {
@@ -236,10 +238,10 @@ func TestGenerateAndCheck(t *testing.T) {
 		}
 	}
 	write(moduleFile, "x = 1\n"+beginVersions+"\n"+endVersions+"\n")
-	write("upstream/v0.1/SOURCE", "sources:\n  - key: oathid\n    repository: oathid/oathid\n    ref: main\n    commit: abc\n    license: Apache-2.0\n    files: [docs/how-to/quickstart.md, api/openapi/flow.yaml]\n  - key: sdk-node\n    repository: oathid/sdk-node\n    ref: v0.2.0\n    commit: def\n    license: Apache-2.0\n    files: [packages/flow/README.md]\n")
-	write("upstream/v0.1/oathid/docs/how-to/quickstart.md", "# Quickstart\n\nText.\n")
-	write("upstream/v0.1/oathid/api/openapi/flow.yaml", testSpec)
-	write("upstream/v0.1/sdk-node/packages/flow/README.md", "# @oathid/flow\n\nText.\n")
+	write("upstream/latest/SOURCE", "sources:\n  - key: oathid\n    repository: oathid/oathid\n    ref: main\n    commit: abc\n    license: Apache-2.0\n    files: [docs/how-to/quickstart.md, api/openapi/flow.yaml]\n  - key: sdk-node\n    repository: oathid/sdk-node\n    ref: v0.2.0\n    commit: def\n    license: Apache-2.0\n    files: [packages/flow/README.md]\n")
+	write("upstream/latest/oathid/docs/how-to/quickstart.md", "# Quickstart\n\nText.\n")
+	write("upstream/latest/oathid/api/openapi/flow.yaml", testSpec)
+	write("upstream/latest/sdk-node/packages/flow/README.md", "# @oathid/flow\n\nText.\n")
 	write("upstream/shared/SOURCE", "sources:\n  - key: oathid\n    repository: oathid/oathid\n    ref: main\n    commit: abc\n    license: Apache-2.0\n    files: [CHANGELOG.md]\n  - key: sdk-node\n    repository: oathid/sdk-node\n    ref: main\n    commit: def\n    license: Apache-2.0\n    files: [CHANGELOG.md]\n")
 	write("upstream/shared/oathid/CHANGELOG.md", "# Changelog\n\n## [0.1.0] - 2026-12-13\n\n- Item\n")
 	write("upstream/shared/sdk-node/CHANGELOG.md", "# Changelog\n\n## [0.1.0] - 2026-12-13\n\n- Item\n")
@@ -251,25 +253,27 @@ func TestGenerateAndCheck(t *testing.T) {
 		t.Fatalf("check after generate: %v", err)
 	}
 	for _, p := range []string{
-		"generated/v0.1/get-started/quickstart.md",
-		"generated/v0.1/reference/flow-api/types.md",
-		"generated/v0.1/reference/flow-api/flow.yaml",
-		"generated/v0.1/sdk/node/flow.md",
+		"generated/latest/get-started/quickstart.md",
+		"generated/latest/reference/flow-api/types.md",
+		"generated/latest/reference/flow-api/flow.yaml",
+		"generated/latest/sdk/node/flow.md",
 		"generated/shared/release-notes/server.md",
 		versionsFile,
-		versionsData,
 	} {
 		if _, err := os.Stat(filepath.Join(root, p)); err != nil {
 			t.Errorf("missing %s", p)
 		}
 	}
-	write("generated/v0.1/get-started/quickstart.md", "changed by hand\n")
-	if err := check(root); err == nil || !strings.Contains(err.Error(), "changed: generated/v0.1/get-started/quickstart.md") {
+	write("generated/latest/get-started/quickstart.md", "changed by hand\n")
+	if err := check(root); err == nil || !strings.Contains(err.Error(), "changed: generated/latest/get-started/quickstart.md") {
 		t.Errorf("check did not find the hand edit: %v", err)
 	}
-	write("generated/v0.1/extra.md", "not generated\n")
-	if err := check(root); err == nil || !strings.Contains(err.Error(), "not generated: generated/v0.1/extra.md") {
+	write("generated/latest/extra.md", "not generated\n")
+	if err := check(root); err == nil || !strings.Contains(err.Error(), "not generated: generated/latest/extra.md") {
 		t.Errorf("check did not find the extra file: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "data")); err == nil {
+		t.Error("generate wrote the folder data/")
 	}
 }
 
@@ -308,9 +312,6 @@ func TestServerRef(t *testing.T) {
 	if ref, err := serverRef(dir, "latest"); err != nil || ref != "v0.10.0" {
 		t.Errorf("serverRef(latest) = %q, %v, want v0.10.0", ref, err)
 	}
-	if _, err := serverRef(dir, "v0.1"); err == nil || !strings.Contains(err.Error(), "archive") {
-		t.Errorf("serverRef(v0.1) copied an archive: %v", err)
-	}
 	for _, tag := range []string{"v1.0.0", "v1.1.0", "v1.1.2"} {
 		git("tag", tag)
 	}
@@ -322,6 +323,20 @@ func TestServerRef(t *testing.T) {
 	}
 	if isVersion("v1") || isVersion("main") || !isVersion("latest") || !isVersion("v1.0") {
 		t.Error("isVersion accepts an incorrect name")
+	}
+}
+
+// TestPullRefusesZeroLines: during 0.x, the site has only the version latest.
+// pull refuses a 0.x line before it reads a repository.
+func TestPullRefusesZeroLines(t *testing.T) {
+	isolateGit(t)
+	root := t.TempDir()
+	err := pull(root, pullOptions{version: "v0.1", oathidRef: "v0.1.0", sdkNodeRef: "v0.1.0"})
+	if err == nil || !strings.Contains(err.Error(), "no 0.x lines") {
+		t.Errorf("pull(v0.1) = %v, want the 0.x error", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "upstream")); err == nil {
+		t.Error("pull(v0.1) wrote upstream/")
 	}
 }
 

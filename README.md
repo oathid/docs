@@ -42,11 +42,10 @@ scripts/check-site.sh
 | Path | Contents |
 |---|---|
 | `config/_default/` | The configuration of Hugo and of the theme. `versions.toml` and the versions block of `module.toml` are generated. |
-| `data/` | `versions.toml`: the labels of the version menu. `docsync` makes this file. |
 | `content/en/` | The written pages, in English. A new language goes to `content/<lang>/`. |
 | `upstream/` | Exact copies from the code repositories, with a `SOURCE` file in each folder. Do not change them by hand. |
 | `generated/` | The pages that `docsync` makes from `upstream/`. Do not change them by hand. |
-| `layouts/`, `assets/`, `i18n/` | The OathID changes to the theme: the logo, the version menu, the brand colors and the accessibility corrections |
+| `layouts/`, `assets/`, `i18n/` | The OathID changes to the theme: the brand colors, the search index of each version, the files for AI agents and the accessibility corrections |
 | `static/` | The logo and the favicons |
 | `tools/` | Go module: `docsync`, `a11ycheck`, `licensescan`, and the tool lefthook |
 | `go.work` | Joins the Hugo module and the tools module, thus `go tool lefthook` operates at the root. Hugo does not use it. |
@@ -106,10 +105,9 @@ in these files goes to a file of the build.
 
 The owner gave these rules on 2026-12-16:
 
-- During 0.x, the site has the version `latest`, at the root of the site. It comes
-  from the newest release tag of `oathid/oathid`. The folder is `upstream/latest`.
-- The version `v0.1` stays as an archive, at `/v0.1/`. The sync does not copy it
-  again. The version menu shows "archive" next to it.
+- During 0.x, the site has only the version `latest`, at the root of the site. It
+  comes from the newest release tag of `oathid/oathid`. The folder is
+  `upstream/latest`. The command `scripts/sync.sh` refuses a 0.x line.
 - From 1.0, the site has one version for each minor line, for example `v1.0` and
   `v1.1`. Each line comes from its newest release tag. The folder is
   `upstream/vX.Y`, and the newest line is at the root of the site.
@@ -141,7 +139,6 @@ When you update Hextra, copy each new file and apply the change again.
 | File | Change |
 |---|---|
 | `layouts/_partials/scripts/search.html` | One search index for each version |
-| `layouts/_partials/navbar-title.html` | The logo and the version menu |
 | `layouts/_partials/utils/icon.html` | Decorative icons have `aria-hidden` |
 | `layouts/_partials/theme-toggle.html` | The accessible name contains the label on the screen |
 | `layouts/_partials/components/search-trigger.html` | The accessible name is the label on the screen |
@@ -149,7 +146,7 @@ When you update Hextra, copy each new file and apply the change again.
 | `layouts/_partials/sidebar.html` | The sidebar landmark has a label |
 | `layouts/_partials/components/page-context-menu.html` | The accessible name of the button "Copy page" is the label on the screen |
 | `layouts/home.llms.txt`, `layouts/page.markdown.md`, `layouts/section.markdown.md` | The files for AI agents, with links to the Markdown versions |
-| `layouts/404.html` | The page has a title |
+| `layouts/404.html` | The page has a title and a link to the start page |
 | `assets/css/custom.css` | The brand colors, and code colors with a contrast of WCAG 2.2 level AA |
 
 ## Changes to main
