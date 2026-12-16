@@ -3,14 +3,14 @@ sources:
     - key: oathid
       repository: oathid/oathid
       ref: origin/main
-      commit: 50254b83c33651f24736054f17227e0cde11d336
+      commit: e812109c33862b6202646e9bc14c515ff34ebec3
       license: Apache-2.0
       files:
         - CHANGELOG.md
     - key: sdk-node
       repository: oathid/sdk-node
       ref: origin/main
-      commit: 5417b7d0df72dc6711881edc7746044ecef65d91
+      commit: 84cd16ac6533dbdda0e000b34817d4ffe5135b1c
       license: Apache-2.0
       files:
         - CHANGELOG.md
