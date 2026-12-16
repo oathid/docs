@@ -2,8 +2,8 @@
 sources:
     - key: oathid
       repository: oathid/oathid
-      ref: v0.34.0
-      commit: 50254b83c33651f24736054f17227e0cde11d336
+      ref: v0.35.0
+      commit: d4f4523aa3eff86c2c79948614a68fbb529acafc
       license: Apache-2.0
       files:
         - api/openapi/admin.yaml
@@ -47,6 +47,7 @@ sources:
         - docs/how-to/ldap-directory.md
         - docs/how-to/native-app-passkeys.md
         - docs/how-to/observability.md
+        - docs/how-to/outbound-networks.md
         - docs/how-to/password-change-sessions.md
         - docs/how-to/quickstart.md
         - docs/how-to/rate-limits.md

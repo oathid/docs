@@ -3,7 +3,7 @@ sources:
     - key: oathid
       repository: oathid/oathid
       ref: origin/main
-      commit: fdedf23c1ce4ebe4f5055447888f44abd7d6f933
+      commit: d4f4523aa3eff86c2c79948614a68fbb529acafc
       license: Apache-2.0
       files:
         - CHANGELOG.md
