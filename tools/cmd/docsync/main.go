@@ -6,16 +6,16 @@
 //	docsync check
 //
 // pull reads the files from git objects of the sibling checkouts, not from
-// their working trees. During 0.x, the server docs of the version latest come
-// from the newest release tag, and the 0.x lines are archives. From 1.0, a
-// line vX.Y comes from its newest tag. The docs never come from main. The SDK
+// their working trees. During 0.x, the site has only the version latest, and
+// its server docs come from the newest release tag. From 1.0, a line vX.Y
+// comes from its newest tag. The docs never come from main. The SDK
 // docs come from the newest release tag of sdk-node, because the SDK has its
 // own version line (record 0018). It writes the copies without changes into
 // upstream/<version>/ and upstream/shared/, with a SOURCE file in each folder.
 // Then it runs generate.
 //
 // generate makes the pages in generated/ from upstream/, and the version
-// configuration in config/_default/ and data/. Each folder upstream/latest or
+// configuration in config/_default/. Each folder upstream/latest or
 // upstream/vX.Y is one version of the docs. latest, else the newest line, is
 // the default version.
 //

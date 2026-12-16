@@ -2,7 +2,7 @@
 # Copies the user docs of the code repositories into the site, and makes the
 # pages from them (tools/cmd/docsync).
 #
-#   scripts/sync.sh -version v0.1 [flags]   copy from the sibling checkouts, then generate
+#   scripts/sync.sh -version latest [flags] copy from the sibling checkouts, then generate
 #   scripts/sync.sh generate                make the pages again from upstream/
 #   scripts/sync.sh check                   fail if a generated file is not current
 #
