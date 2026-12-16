@@ -10,6 +10,15 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
 
 ## [Unreleased]
 
+## [0.29.1] - 2026-12-16
+
+### Fixed
+
+- Admin app: the hint of a host field of a module configuration tells the outbound
+  rule of the server. The server refuses a loopback, private or other special address,
+  if the operator configuration does not let it use that network. It always refuses a
+  link-local address.
+
 ## [0.29.0] - 2026-12-16
 
 ### Removed
@@ -488,7 +497,8 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
   light, dark and forced-colors modes.
 - Each package is one bundled ES module with one bundled declaration file.
 
-[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.29.0...HEAD
+[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.29.1...HEAD
+[0.29.1]: https://github.com/oathid/sdk-node/compare/v0.29.0...v0.29.1
 [0.29.0]: https://github.com/oathid/sdk-node/compare/v0.28.0...v0.29.0
 [0.28.0]: https://github.com/oathid/sdk-node/compare/v0.27.0...v0.28.0
 [0.27.0]: https://github.com/oathid/sdk-node/compare/v0.26.0...v0.27.0
