@@ -3,5 +3,8 @@
 # version is the default version. Hugo publishes it at the root, and each other
 # version at /<version>/.
 
-["v0.1"]
+["latest"]
 weight = 1
+
+["v0.1"]
+weight = 2

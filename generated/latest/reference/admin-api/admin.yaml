@@ -1,0 +1,4037 @@
+openapi: 3.1.0
+info:
+  title: OathID Admin API
+  version: 0.1.0
+  summary: The API for the admin UI, automation and back-office tools.
+  description: |
+    The Admin API is on the admin listener, with the base path `/admin/v1`. Tenant
+    resources have the tenant in the path: `/admin/v1/tenants/{tenant_id}/...`.
+
+    Authentication: an API key with the prefix `oak_` in the header
+    `Authorization: Bearer oak_...`. OathID keeps only a hash of each key. The command
+    `oathid admin bootstrap` makes the first key.
+
+    Roles:
+
+    - `owner`: all operations, also on API keys and tenants.
+    - `tenant_admin`: all operations on the resources of the assigned tenants.
+    - `support_agent`: read identities, sessions and audit events. Unlock identities
+      and revoke sessions.
+    - `auditor`: read only.
+
+    Each operation has the extension `x-oathid-roles`: the list of the roles that can
+    use the operation. An API key with a different role gets `403 forbidden`.
+    `GET /me` gives the role of the API key of the request.
+
+    Lists use cursors: `?limit=50&cursor={cursor}`. The maximum `limit` is 200.
+    Each `POST` accepts the `Idempotency-Key` header. Each configuration resource has
+    an `ETag`, and an update must send `If-Match`. Errors use Problem Details
+    (RFC 9457).
+  license:
+    name: Apache 2.0
+    identifier: Apache-2.0
+servers:
+  - url: '{admin}/admin/v1'
+    variables:
+      admin:
+        default: http://localhost:8081
+        description: The address of the admin listener.
+security:
+  - apiKey: []
+tags:
+  - name: tenants
+    description: Tenants and their settings.
+  - name: clients
+    description: OAuth clients of a tenant.
+  - name: identities
+    description: Identities, their credentials, sessions and locks.
+  - name: identity-imports
+    description: Import jobs for identities with their password hashes.
+  - name: schemas
+    description: Identity schemas. A schema does not change after creation.
+  - name: flow-definitions
+    description: The configuration of each flow type.
+  - name: themes
+    description: Theme documents for the user-facing UIs.
+  - name: risk
+    description: The risk policy and the locks of the risk engine.
+  - name: connections
+    description: Upstream providers for social sign-in, OIDC and SAML 2.0.
+  - name: secrets
+    description: Secret values of a tenant for the modules. No response gives a value.
+  - name: keys
+    description: The signing keys of a tenant.
+  - name: webhooks
+    description: Webhook endpoints for events.
+  - name: audit
+    description: Audit events.
+  - name: api-keys
+    description: API keys of the Admin API.
+  - name: modules
+    description: The modules of the binary and the schemas of their configuration.
+paths:
+  /tenants:
+    get:
+      tags: [tenants]
+      operationId: listTenants
+      x-oathid-roles: [owner, tenant_admin, auditor]
+      summary: List tenants
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of tenants.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantList'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      tags: [tenants]
+      operationId: createTenant
+      x-oathid-roles: [owner]
+      summary: Create a tenant
+      description: Role `owner` only. OathID makes the signing keys and the default schema of the tenant.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TenantCreate'
+      responses:
+        '201':
+          description: The tenant.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tenant'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /tenants/{tenant_id}:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    get:
+      tags: [tenants]
+      operationId: getTenant
+      x-oathid-roles: [owner, tenant_admin, auditor]
+      summary: Read a tenant
+      responses:
+        '200':
+          description: The tenant.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tenant'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    patch:
+      tags: [tenants]
+      operationId: updateTenant
+      x-oathid-roles: [owner, tenant_admin]
+      summary: Update a tenant
+      description: A JSON Merge Patch (RFC 7396). The request must send `If-Match`.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/TenantUpdate'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TenantUpdate'
+      responses:
+        '200':
+          description: The changed tenant.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tenant'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      tags: [tenants]
+      operationId: deleteTenant
+      x-oathid-roles: [owner]
+      summary: Delete a tenant
+      description: Role `owner` only. Removes the tenant and all its data.
+      responses:
+        '204':
+          description: The tenant is deleted.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /tenants/{tenant_id}/clients:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    get:
+      tags: [clients]
+      operationId: listClients
+      x-oathid-roles: [owner, tenant_admin, auditor]
+      summary: List clients
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of clients.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClientList'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      tags: [clients]
+      operationId: createClient
+      x-oathid-roles: [owner, tenant_admin]
+      summary: Create a client
+      description: For a confidential client with `client_secret_basic`, the response contains the `client_secret` one time only.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClientCreate'
+      responses:
+        '201':
+          description: The client.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClientWithSecret'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /tenants/{tenant_id}/clients/{client_id}:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+      - $ref: '#/components/parameters/ClientId'
+    get:
+      tags: [clients]
+      operationId: getClient
+      x-oathid-roles: [owner, tenant_admin, auditor]
+      summary: Read a client
+      responses:
+        '200':
+          description: The client.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Client'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    patch:
+      tags: [clients]
+      operationId: updateClient
+      x-oathid-roles: [owner, tenant_admin]
+      summary: Update a client
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/ClientUpdate'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClientUpdate'
+      responses:
+        '200':
+          description: The changed client.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Client'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      tags: [clients]
+      operationId: deleteClient
+      x-oathid-roles: [owner, tenant_admin]
+      summary: Delete a client
+      responses:
+        '204':
+          description: The client is deleted.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /tenants/{tenant_id}/clients/{client_id}/rotate-secret:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+      - $ref: '#/components/parameters/ClientId'
+    post:
+      tags: [clients]
+      operationId: rotateClientSecret
+      x-oathid-roles: [owner, tenant_admin]
+      summary: Rotate the secret of a confidential client
+      description: The response contains the new `client_secret` one time only. The previous secret stops at once.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: The client with the new secret.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClientWithSecret'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /tenants/{tenant_id}/identities:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    get:
+      tags: [identities]
+      operationId: listIdentities
+      x-oathid-roles: [owner, tenant_admin, support_agent, auditor]
+      summary: List identities
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - name: identifier
+          in: query
+          required: false
+          description: |
+            Each identity with this identifier. OathID normalizes the value first. Two
+            identities can have the same unverified email address (see
+            `trust_email_verified` of a connection).
+          schema:
+            type: string
+      responses:
+        '200':
+          description: A page of identities.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdentityList'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      tags: [identities]
+      operationId: createIdentity
+      x-oathid-roles: [owner, tenant_admin]
+      summary: Create an identity
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IdentityCreate'
+      responses:
+        '201':
+          description: The identity.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Identity'
+        '409':
+          description: Problem `identifier_taken`.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /tenants/{tenant_id}/identities/{identity_id}:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+      - $ref: '#/components/parameters/IdentityId'
+    get:
+      tags: [identities]
+      operationId: getIdentity
+      x-oathid-roles: [owner, tenant_admin, support_agent, auditor]
+      summary: Read an identity
+      responses:
+        '200':
+          description: The identity.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Identity'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    patch:
+      tags: [identities]
+      operationId: updateIdentity
+      x-oathid-roles: [owner, tenant_admin]
+      summary: Update an identity
+      description: Changes the traits or the state. The new traits replace the traits. The identity schema validates the traits.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/IdentityUpdate'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IdentityUpdate'
+      responses:
+        '200':
+          description: The changed identity.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Identity'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      tags: [identities]
+      operationId: deleteIdentity
+      x-oathid-roles: [owner, tenant_admin]
+      summary: Delete an identity
+      description: Removes the identity, its identifiers, credentials and sessions. Audit events keep only the identity ID.
+      responses:
+        '204':
+          description: The identity is deleted.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /tenants/{tenant_id}/identities/{identity_id}/credentials:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+      - $ref: '#/components/parameters/IdentityId'
+    get:
+      tags: [identities]
+      operationId: listCredentials
+      x-oathid-roles: [owner, tenant_admin, support_agent, auditor]
+      summary: List the credentials of an identity
+      responses:
+        '200':
+          description: The credentials. Secrets and public keys are not in the response.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CredentialList'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /tenants/{tenant_id}/identities/{identity_id}/credentials/{credential_id}:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+      - $ref: '#/components/parameters/IdentityId'
+      - name: credential_id
+        in: path
+        required: true
+        schema:
+          type: string
+        example: crd_01JF6V
+    delete:
+      tags: [identities]
+      operationId: deleteCredential
+      x-oathid-roles: [owner, tenant_admin]
+      summary: Delete a credential
+      responses:
+        '204':
+          description: The credential is deleted.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /tenants/{tenant_id}/identities/{identity_id}/sessions:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+      - $ref: '#/components/parameters/IdentityId'
+    get:
+      tags: [identities]
+      operationId: listIdentitySessions
+      x-oathid-roles: [owner, tenant_admin, support_agent, auditor]
+      summary: List the sessions of an identity
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - name: active
+          in: query
+          required: false
+          description: If `true`, only sessions that are not revoked and not expired.
+          schema:
+            type: boolean
+            default: true
+      responses:
+        '200':
+          description: A page of sessions.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionList'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      tags: [identities]
+      operationId: revokeIdentitySessions
+      x-oathid-roles: [owner, tenant_admin, support_agent]
+      summary: Revoke all sessions of an identity
+      description: Revokes each session and all its refresh tokens.
+      responses:
+        '204':
+          description: The sessions are revoked.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /tenants/{tenant_id}/identities/{identity_id}/export:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+      - $ref: '#/components/parameters/IdentityId'
+    get:
+      tags: [identities]
+      operationId: exportIdentity
+      x-oathid-roles: [owner, tenant_admin, support_agent]
+      summary: Export all data of an identity
+      description: |
+        Returns all data of the identity as a JSON file, with the same document as
+        `GET /v1/session/export` of the Flow API: the traits, the identifiers, the
+        credentials without secrets, the sessions, the consents and the audit events.
+        OathID writes the audit event `identity.exported` with the API key as the actor.
+        Roles: `owner`, `tenant_admin` and `support_agent`.
+      responses:
+        '200':
+          description: The data of the identity.
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+              example: attachment; filename="oathid-export.json"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdentityExport'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /tenants/{tenant_id}/identities/{identity_id}/unlock:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+      - $ref: '#/components/parameters/IdentityId'
+    post:
+      tags: [identities, risk]
+      operationId: unlockIdentity
+      x-oathid-roles: [owner, tenant_admin, support_agent]
+      summary: Remove a lock from the risk engine
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: The identity, without a lock.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Identity'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /tenants/{tenant_id}/identities/{identity_id}/reset-mfa:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+      - $ref: '#/components/parameters/IdentityId'
+    post:
+      tags: [identities]
+      operationId: resetMFA
+      x-oathid-roles: [owner, tenant_admin, support_agent]
+      summary: Remove the second factors of an identity
+      description: |
+        Removes the authenticator apps (TOTP), the security keys and the recovery codes
+        of the identity. The passkeys stay, because they are first factors. OathID
+        writes the audit event `identity.mfa_reset` and the event
+        `oathid.credential.removed` for each credential. Roles: `owner`,
+        `tenant_admin` and `support_agent`.
+      responses:
+        '204':
+          description: The second factors are removed.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /tenants/{tenant_id}/identity-imports:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    get:
+      tags: [identity-imports]
+      operationId: listIdentityImports
+      x-oathid-roles: [owner, tenant_admin, auditor]
+      summary: List identity import jobs
+      description: The newest jobs come first.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of import jobs.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdentityImportList'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      tags: [identity-imports]
+      operationId: startIdentityImport
+      x-oathid-roles: [owner, tenant_admin]
+      summary: Start an identity import job
+      description: |
+        Starts a job that imports identities with their password hashes. The body is
+        NDJSON: one identity on each line, with the schema `IdentityImportLine`. A
+        worker runs the job. Read the job to get its state.
+
+        The body has a maximum of 100 MiB. OathID reads the body as a stream and does
+        not keep it in memory. A larger body gets `413` with the problem
+        `payload_too_large`.
+
+        A line whose identifiers all belong to one identity that exists counts as
+        `skipped`. Thus a second run of a file makes no duplicate identities. A line
+        with an identifier of a different identity gets the error code
+        `identifier_taken`. After the first sign-in with an imported hash that is not
+        Argon2id with the present parameters, OathID replaces it with an Argon2id hash.
+
+        In place of the NDJSON body, the JSON body `{"source": "directory"}`
+        (`IdentityImportSource`) imports the accounts of the directory module of the
+        tenant (the slot `directory`). OathID reads the accounts page by page before
+        the response.
+
+        OathID makes one line for each account. The line has the traits of
+        the mapping of the module. It also has an identifier for each identifier
+        trait of the default identity schema, without the verified state. A line has
+        no password hash. The rules of a line of the NDJSON body apply.
+
+        If OathID cannot read the directory, it makes no job:
+
+        - `409` with the problem `conflict`: the tenant has no directory module, the
+          module configuration is not usable, or the tenant secret does not exist.
+          Also if the deployment does not let OathID connect to the address of the
+          server, or if the directory gives no accounts.
+        - `503` with the problem `service_unavailable`: the server did not give a
+          correct response.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/x-ndjson:
+            schema:
+              type: string
+              description: |
+                One JSON object on each line, with the schema `IdentityImportLine`
+                (`#/components/schemas/IdentityImportLine`).
+            example: |
+              {"traits":{"email":"ada@example.com","name":"Ada"},"identifiers":[{"type":"email","value":"ada@example.com","verified":true}],"credentials":[{"type":"password","hash":"$2b$12$R9h/cIPz0gi.URNNX3kh2OPST9/PgBkqquzi.Ss7KIUgO2t0jWMUW"}]}
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IdentityImportSource'
+            example:
+              source: directory
+      responses:
+        '202':
+          description: The job is in the queue.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdentityImport'
+        '413':
+          description: Problem `payload_too_large`. The body is larger than 100 MiB.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /tenants/{tenant_id}/identity-imports/{import_id}:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+      - name: import_id
+        in: path
+        required: true
+        schema:
+          type: string
+        example: imp_01JF7B
+    get:
+      tags: [identity-imports]
+      operationId: getIdentityImport
+      x-oathid-roles: [owner, tenant_admin, auditor]
+      summary: Read an identity import job
+      responses:
+        '200':
+          description: The import job.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdentityImport'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /tenants/{tenant_id}/schemas:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    get:
+      tags: [schemas]
+      operationId: listSchemas
+      x-oathid-roles: [owner, tenant_admin, auditor]
+      summary: List identity schemas
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of schemas.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SchemaList'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      tags: [schemas]
+      operationId: createSchema
+      x-oathid-roles: [owner, tenant_admin]
+      summary: Create an identity schema
+      description: A schema does not change after creation. To change the traits, make a new schema.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IdentitySchemaCreate'
+      responses:
+        '201':
+          description: The schema.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdentitySchema'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /tenants/{tenant_id}/schemas/{schema_id}:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+      - name: schema_id
+        in: path
+        required: true
+        schema:
+          type: string
+        example: sch_default
+    get:
+      tags: [schemas]
+      operationId: getSchema
+      x-oathid-roles: [owner, tenant_admin, auditor]
+      summary: Read an identity schema
+      responses:
+        '200':
+          description: The schema.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdentitySchema'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /tenants/{tenant_id}/flow-definitions/{flow_type}:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+      - name: flow_type
+        in: path
+        required: true
+        schema:
+          type: string
+          enum: [sign_in, registration, verification, recovery, settings]
+    get:
+      tags: [flow-definitions]
+      operationId: getFlowDefinition
+      x-oathid-roles: [owner, tenant_admin, auditor]
+      summary: Read a flow definition
+      responses:
+        '200':
+          description: The flow definition.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlowDefinition'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      tags: [flow-definitions]
+      operationId: updateFlowDefinition
+      x-oathid-roles: [owner, tenant_admin]
+      summary: Update a flow definition
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FlowDefinitionUpdate'
+      responses:
+        '200':
+          description: The changed flow definition.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlowDefinition'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /tenants/{tenant_id}/themes:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    get:
+      tags: [themes]
+      operationId: listThemes
+      x-oathid-roles: [owner, tenant_admin, auditor]
+      summary: List themes
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of themes.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThemeList'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      tags: [themes]
+      operationId: createTheme
+      x-oathid-roles: [owner, tenant_admin]
+      summary: Create a theme
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ThemeWrite'
+      responses:
+        '201':
+          description: The theme.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Theme'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /tenants/{tenant_id}/themes/{theme_id}:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+      - name: theme_id
+        in: path
+        required: true
+        schema:
+          type: string
+        example: thm_01JF6W
+    get:
+      tags: [themes]
+      operationId: getTheme
+      x-oathid-roles: [owner, tenant_admin, auditor]
+      summary: Read a theme
+      responses:
+        '200':
+          description: The theme.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Theme'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    patch:
+      tags: [themes]
+      operationId: updateTheme
+      x-oathid-roles: [owner, tenant_admin]
+      summary: Update a theme
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/ThemeWrite'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ThemeWrite'
+      responses:
+        '200':
+          description: The changed theme.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Theme'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      tags: [themes]
+      operationId: deleteTheme
+      x-oathid-roles: [owner, tenant_admin]
+      summary: Delete a theme
+      responses:
+        '204':
+          description: The theme is deleted.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /tenants/{tenant_id}/risk-policy:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    get:
+      tags: [risk]
+      operationId: getRiskPolicy
+      x-oathid-roles: [owner, tenant_admin, auditor]
+      summary: Read the risk policy
+      responses:
+        '200':
+          description: The risk policy.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RiskPolicy'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      tags: [risk]
+      operationId: updateRiskPolicy
+      x-oathid-roles: [owner, tenant_admin]
+      summary: Update the risk policy
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RiskPolicy'
+      responses:
+        '200':
+          description: The changed risk policy.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RiskPolicy'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /tenants/{tenant_id}/connections:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    get:
+      tags: [connections]
+      operationId: listConnections
+      x-oathid-roles: [owner, tenant_admin, auditor]
+      summary: List connections
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of connections. Secrets are not in the response.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectionList'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      tags: [connections]
+      operationId: createConnection
+      x-oathid-roles: [owner, tenant_admin]
+      summary: Create a connection
+      description: |
+        Adds an upstream provider. The response gives `callback_url`: give it to the
+        provider as the redirect URI. The schema `ConnectionFields` gives the rules for
+        the URLs that OathID calls.
+
+        A connection without a button and without a domain gets `400` with the problem
+        `validation_failed` and the pointer `/button`. A domain of a different
+        connection of the tenant gets `409` with the problem `conflict`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnectionCreate'
+      responses:
+        '201':
+          description: The connection.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Connection'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /tenants/{tenant_id}/connections/{connection_id}:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+      - $ref: '#/components/parameters/ConnectionId'
+    get:
+      tags: [connections]
+      operationId: getConnection
+      x-oathid-roles: [owner, tenant_admin, auditor]
+      summary: Read a connection
+      responses:
+        '200':
+          description: The connection. Secrets are not in the response.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Connection'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    patch:
+      tags: [connections]
+      operationId: updateConnection
+      x-oathid-roles: [owner, tenant_admin]
+      summary: Update a connection
+      description: |
+        A JSON Merge Patch (RFC 7396). The request must send `If-Match`. A connection
+        without a button and without a domain gets `400` with the problem
+        `validation_failed` and the pointer `/button`. A domain of a different
+        connection of the tenant gets `409` with the problem `conflict`.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/ConnectionUpdate'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnectionUpdate'
+      responses:
+        '200':
+          description: The changed connection.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Connection'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      tags: [connections]
+      operationId: deleteConnection
+      x-oathid-roles: [owner, tenant_admin]
+      summary: Delete a connection
+      responses:
+        '204':
+          description: The connection is deleted.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /tenants/{tenant_id}/secrets:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    get:
+      tags: [secrets]
+      operationId: listSecrets
+      x-oathid-roles: [owner, tenant_admin, auditor]
+      summary: List the secrets of a tenant
+      description: |
+        Gives the name and the times of each secret. No response gives the value of a
+        secret.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of secrets, without their values.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantSecretList'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /tenants/{tenant_id}/secrets/{name}:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+      - name: name
+        in: path
+        required: true
+        description: The name of the secret. The configuration of a module refers to the secret by this name.
+        schema:
+          type: string
+          pattern: '^[a-z][a-z0-9_.-]{0,62}$'
+        example: sms_api_token
+    put:
+      tags: [secrets]
+      operationId: putSecret
+      x-oathid-roles: [owner, tenant_admin]
+      summary: Set the value of a secret
+      description: |
+        Makes the secret with the name, or replaces its value. The two give `200` with
+        the name and the times. OathID encrypts the value with the master key. The
+        value is write only: no response gives it.
+
+        The configuration of a module holds no secret value. It refers to a secret by
+        its name. A module reads a secret only through the core, and only a secret
+        that its configuration names.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TenantSecretWrite'
+      responses:
+        '200':
+          description: The secret, without its value.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantSecret'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      tags: [secrets]
+      operationId: deleteSecret
+      x-oathid-roles: [owner, tenant_admin]
+      summary: Delete a secret
+      description: |
+        A secret that the configuration of a module names (`module_config`) gets `409`
+        with the problem `conflict`. Remove the name from the configuration first.
+      responses:
+        '204':
+          description: The secret is deleted.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /tenants/{tenant_id}/keys:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    get:
+      tags: [keys]
+      operationId: listKeys
+      x-oathid-roles: [owner, tenant_admin, auditor]
+      summary: List the signing keys
+      responses:
+        '200':
+          description: The signing keys. Private keys are not in the response.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SigningKeyList'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /tenants/{tenant_id}/keys/rotate:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    post:
+      tags: [keys]
+      operationId: rotateKeys
+      x-oathid-roles: [owner, tenant_admin]
+      summary: Start a key rotation
+      description: |
+        The `next` key becomes `current`, the `current` key becomes `previous`, and
+        OathID makes a new `next` key. The JWKS endpoint publishes the `next`, the
+        `current` and the `previous` keys.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: The signing keys after the rotation.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SigningKeyList'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /tenants/{tenant_id}/webhooks:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    get:
+      tags: [webhooks]
+      operationId: listWebhooks
+      x-oathid-roles: [owner, tenant_admin, auditor]
+      summary: List webhooks
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of webhooks.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookList'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      tags: [webhooks]
+      operationId: createWebhook
+      x-oathid-roles: [owner, tenant_admin]
+      summary: Create a webhook
+      description: The response contains the signing `secret` one time only.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookCreate'
+      responses:
+        '201':
+          description: The webhook with its secret.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookWithSecret'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /tenants/{tenant_id}/webhooks/{webhook_id}:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+      - $ref: '#/components/parameters/WebhookId'
+    get:
+      tags: [webhooks]
+      operationId: getWebhook
+      x-oathid-roles: [owner, tenant_admin, auditor]
+      summary: Read a webhook
+      responses:
+        '200':
+          description: The webhook.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Webhook'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    patch:
+      tags: [webhooks]
+      operationId: updateWebhook
+      x-oathid-roles: [owner, tenant_admin]
+      summary: Update a webhook
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/WebhookUpdate'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookUpdate'
+      responses:
+        '200':
+          description: The changed webhook.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Webhook'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      tags: [webhooks]
+      operationId: deleteWebhook
+      x-oathid-roles: [owner, tenant_admin]
+      summary: Delete a webhook
+      responses:
+        '204':
+          description: The webhook is deleted.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /tenants/{tenant_id}/webhooks/{webhook_id}/test:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+      - $ref: '#/components/parameters/WebhookId'
+    post:
+      tags: [webhooks]
+      operationId: testWebhook
+      x-oathid-roles: [owner, tenant_admin]
+      summary: Send a test event
+      description: Puts the event `oathid.webhook.test` in the outbox for this webhook only.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '202':
+          description: The test event is in the outbox.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [event_id]
+                properties:
+                  event_id:
+                    type: string
+                    example: evt_01JF6X
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /tenants/{tenant_id}/audit-events:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    get:
+      tags: [audit]
+      operationId: listAuditEvents
+      x-oathid-roles: [owner, tenant_admin, support_agent, auditor]
+      summary: List audit events
+      description: The newest events come first.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/AuditActor'
+        - $ref: '#/components/parameters/AuditTarget'
+        - $ref: '#/components/parameters/AuditAction'
+        - $ref: '#/components/parameters/AuditSince'
+        - $ref: '#/components/parameters/AuditUntil'
+      responses:
+        '200':
+          description: A page of audit events.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditEventList'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /audit-events:
+    get:
+      tags: [audit]
+      operationId: listInstallAuditEvents
+      x-oathid-roles: [owner]
+      summary: List the audit events without a tenant
+      description: |
+        Only the role `owner` can use this endpoint. The list has the audit events that
+        have no tenant, for example `api_key.created` and `api_key.revoked`. The
+        parameter `tenant_id` selects the events of one tenant in their place. For a
+        deleted tenant, only the event `tenant.deleted` stays. The newest events come
+        first.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - name: tenant_id
+          in: query
+          required: false
+          description: List the events of this tenant in place of the events without a tenant.
+          schema:
+            type: string
+            maxLength: 200
+          example: ten_01JF6P
+        - $ref: '#/components/parameters/AuditActor'
+        - $ref: '#/components/parameters/AuditTarget'
+        - $ref: '#/components/parameters/AuditAction'
+        - $ref: '#/components/parameters/AuditSince'
+        - $ref: '#/components/parameters/AuditUntil'
+      responses:
+        '200':
+          description: A page of audit events.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditEventList'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api-keys:
+    get:
+      tags: [api-keys]
+      operationId: listApiKeys
+      x-oathid-roles: [owner]
+      summary: List API keys
+      description: Role `owner` only.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of API keys. The secret part is not in the response.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiKeyList'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      tags: [api-keys]
+      operationId: createApiKey
+      x-oathid-roles: [owner]
+      summary: Create an API key
+      description: Role `owner` only. The response contains the `key` one time only.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApiKeyCreate'
+      responses:
+        '201':
+          description: The API key with its secret.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiKeyWithSecret'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api-keys/{key_id}:
+    parameters:
+      - name: key_id
+        in: path
+        required: true
+        schema:
+          type: string
+        example: key_01JF6Y
+    delete:
+      tags: [api-keys]
+      operationId: revokeApiKey
+      x-oathid-roles: [owner]
+      summary: Revoke an API key
+      description: Role `owner` only.
+      responses:
+        '204':
+          description: The API key is revoked.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /modules:
+    get:
+      tags: [modules]
+      operationId: listModules
+      x-oathid-roles: [owner, tenant_admin, auditor]
+      summary: List the modules of the binary
+      description: |
+        Gives each module of the binary, with its slot, its interface and the JSON
+        Schema of its configuration. The admin app uses the list for two tasks:
+
+        - It shows the modules that a tenant can select (`settings.modules`).
+        - It makes a form for the configuration of a module (`settings.module_config`).
+
+        The list is the same for all tenants of a deployment, thus no tenant is in the
+        path. The response has no configuration value and no secret. The list has no
+        pages: `next_cursor` is `null`.
+      responses:
+        '200':
+          description: The modules of the binary.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModuleList'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /me:
+    get:
+      tags: [api-keys]
+      operationId: getPrincipal
+      x-oathid-roles: [owner, tenant_admin, support_agent, auditor]
+      summary: Read the credential of the request
+      description: |
+        All roles can use this endpoint. The response gives the credential of the
+        request: its type, ID, name, role and tenants. A UI can use the role to hide
+        the operations that the role cannot do (`x-oathid-roles`). The Admin API
+        examines the role of each request. This read writes no audit event.
+      responses:
+        '200':
+          description: The credential of the request. The response has no secret and no hash of the key.
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Principal'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+components:
+  securitySchemes:
+    apiKey:
+      type: http
+      scheme: bearer
+      description: An API key with the prefix `oak_`.
+  headers:
+    ETag:
+      description: The version of the resource. Send it in `If-Match` with an update.
+      schema:
+        type: string
+    RateLimit-Policy:
+      description: |
+        The rate limit of the Admin API. The syntax is from the IETF draft
+        `draft-ietf-httpapi-ratelimit-headers-12`: the policy name `admin`, the quota
+        `q` (a number of requests) and the window `w` (in seconds).
+
+        The quota applies to each API key. A request without a valid API key (`401`)
+        does not have this header and does not use a quota. The operator sets the
+        quota and the window in the configuration of the process, and they do not
+        change at runtime.
+
+        Each api process has its own counters. Thus, with more than one api process,
+        the header gives the limit of the process that sent the response. If the
+        operator sets no limit, the responses do not have this header.
+      schema:
+        type: string
+      example: '"admin";q=1200;w=60'
+    RateLimit:
+      description: |
+        The rate limit of the API key at the time of the response. The syntax is
+        from the IETF draft `draft-ietf-httpapi-ratelimit-headers-12`: the policy name,
+        the available quota `a` (the number of requests that stay in the current
+        window) and the effective window `w` (the number of seconds to the end of the
+        current window). The header is on the same responses as `RateLimit-Policy`.
+
+        A request over the quota gets `429` with the problem `rate_limited`, the
+        `Retry-After` header and `a=0`.
+      schema:
+        type: string
+      example: '"admin";a=1199;w=60'
+  parameters:
+    TenantId:
+      name: tenant_id
+      in: path
+      required: true
+      schema:
+        type: string
+      example: ten_01JF6P
+    ClientId:
+      name: client_id
+      in: path
+      required: true
+      schema:
+        type: string
+      example: cli_sample
+    IdentityId:
+      name: identity_id
+      in: path
+      required: true
+      schema:
+        type: string
+      example: idn_01JF6T
+    ConnectionId:
+      name: connection_id
+      in: path
+      required: true
+      schema:
+        type: string
+      example: con_01JF7A
+    WebhookId:
+      name: webhook_id
+      in: path
+      required: true
+      schema:
+        type: string
+      example: whk_01JF6Z
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+    AuditActor:
+      name: actor
+      in: query
+      required: false
+      description: The ID of the actor, for example `key_01JF6Y` or `idn_01JF6T`.
+      schema:
+        type: string
+    AuditTarget:
+      name: target
+      in: query
+      required: false
+      description: The ID of the target resource.
+      schema:
+        type: string
+    AuditAction:
+      name: action
+      in: query
+      required: false
+      description: The action, for example `identity.created` or `risk.decision`.
+      schema:
+        type: string
+    AuditSince:
+      name: since
+      in: query
+      required: false
+      description: Only the events at this time or later.
+      schema:
+        type: string
+        format: date-time
+    AuditUntil:
+      name: until
+      in: query
+      required: false
+      description: Only the events before this time.
+      schema:
+        type: string
+        format: date-time
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: For 24 hours, OathID returns the first response again for a repeated key.
+      schema:
+        type: string
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: The `ETag` of the resource. If the resource changed, the response is `412`.
+      schema:
+        type: string
+  responses:
+    Problem:
+      description: |
+        An error. The codes include `unauthenticated` (401), `forbidden` (403),
+        `not_found` (404), `identifier_taken` (409), `precondition_failed` (412),
+        `payload_too_large` (413), `precondition_required` (428), `validation_failed` (400),
+        `idempotency_key_reused` (422) and `rate_limited` (429, with `Retry-After`).
+      headers:
+        RateLimit:
+          $ref: '#/components/headers/RateLimit'
+        RateLimit-Policy:
+          $ref: '#/components/headers/RateLimit-Policy'
+        Retry-After:
+          description: Only with `rate_limited`. The number of seconds to wait before the next request.
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Problem:
+      type: object
+      description: Problem Details (RFC 9457) with the members `code` and `trace_id`.
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          format: uri
+          example: https://docs.oathid.dev/errors/identifier_taken
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+          example: identifier_taken
+        trace_id:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            required: [pointer, code]
+            properties:
+              pointer:
+                type: string
+                example: /traits/email
+              code:
+                type: string
+                description: |
+                  The code of the field error. A theme can get `contrast_too_low`
+                  and `color_format`.
+              detail:
+                type: string
+              scheme:
+                type: string
+                enum: [light, dark]
+                description: For `contrast_too_low`, the color scheme of the pair.
+              pair:
+                type: array
+                description: For `contrast_too_low`, the foreground token and the background token.
+                items:
+                  type: string
+                minItems: 2
+                maxItems: 2
+                example: [color-muted, color-surface]
+              ratio:
+                type: number
+                description: For `contrast_too_low`, the contrast ratio of the pair, truncated to two decimals.
+                example: 3.2
+              required:
+                type: number
+                description: For `contrast_too_low`, the necessary contrast ratio (4.5 for text, 3 for other parts).
+                example: 4.5
+    NextCursor:
+      type: [string, 'null']
+      description: If `null`, the list has no more items.
+    TenantSettings:
+      type: object
+      properties:
+        access_token_ttl_seconds:
+          type: integer
+          minimum: 60
+          default: 900
+        refresh_token_ttl_seconds:
+          type: integer
+          minimum: 300
+          default: 2592000
+          description: The lifetime of a refresh token from the sign-in.
+        session_ttl_seconds:
+          type: integer
+          minimum: 300
+          default: 2592000
+        flow_ttl_seconds:
+          type: integer
+          minimum: 60
+          default: 900
+        code_ttl_seconds:
+          type: integer
+          minimum: 60
+          default: 600
+        reauthentication_max_age_seconds:
+          type: integer
+          minimum: 60
+          maximum: 86400
+          default: 900
+          description: |
+            The maximum age of the last authentication of a session for a change of a
+            credential in the `settings` flow. If the session is older, the flow asks
+            for an authentication first.
+        email_from:
+          type: string
+          default: OathID <no-reply@localhost>
+        default_locale:
+          type: string
+          maxLength: 35
+          default: en
+          description: The locale (BCP 47) of a flow when the request gives no locale that OathID supports.
+        locales:
+          type: array
+          items:
+            type: string
+          default: [en, fr, de]
+          description: The locales (BCP 47) that the flows of the tenant can select. The default is each locale that has email templates.
+          example: [en, fr, de]
+        webauthn:
+          type: object
+          properties:
+            rp_id:
+              type: string
+              example: localhost
+            rp_name:
+              type: string
+              example: OathID
+            origins:
+              type: array
+              items:
+                type: string
+              example: [http://localhost:8000]
+        sign_in_form:
+          type: string
+          enum: [combined, uniform]
+          default: combined
+          description: |
+            - `combined`: one form for sign-in and registration, with rate limits
+              against account enumeration.
+            - `uniform`: the responses for a known and an unknown identifier have the
+              same status, body and time. The `sign_in` flow does not register: an
+              unknown identifier gets the same `code` or `password` step, and OathID
+              refuses each code and each password. The `registration` flow sends the email
+              `account_exists` to a known address in place of a code, and shows the
+              same `code` step.
+
+            The rate limits and the risk engine apply with the two values.
+        password_min_length:
+          type: integer
+          minimum: 8
+          maximum: 64
+          default: 15
+          description: |
+            The minimum length of a new password (NIST SP 800-63B-4). The maximum
+            length is 128 characters. OathID normalizes a password with Unicode NFKC,
+            and counts the length in code points after the normalization.
+        sms_countries:
+          type: array
+          default: []
+          items:
+            type: string
+            pattern: '^[A-Z]{2}$'
+          description: |
+            The regions that can get an SMS, as ISO 3166-1 alpha-2 codes. The default
+            is an empty list: no region. OathID finds the region of a phone number
+            from the full number, because a calling code can have more than one
+            region (`+1`). A phone number of a different region gets the node message
+            `error.phone_country`. While the list is empty, a flow definition cannot
+            have the method `sms_code`. While a flow definition of the tenant has the
+            method `sms_code`, an empty list gets `400` with the problem
+            `validation_failed`.
+          example: [GB, FR]
+        hooks:
+          $ref: '#/components/schemas/HookSettings'
+        modules:
+          type: object
+          description: |
+            The module of each slot of the interface catalog: the slot name to the
+            module ID. A slot without a value uses its built-in module. A response
+            gives each slot with its module. `docs/reference/interface-catalog.md`
+            lists the slots and their interfaces.
+
+            The module must be in the binary and implement the interface of the
+            slot. The key driver (`keys.driver`) of a tenant cannot change after the
+            creation of the tenant. Else the response is `validation_failed` with
+            the pointer `/settings/modules/<slot>` and one of these codes:
+
+            - `not_found`: the binary has no module with the ID.
+            - `invalid`: the slot does not exist, or the module implements a
+              different interface.
+            - `not_permitted`: the request changes the key driver.
+          additionalProperties:
+            type: string
+            maxLength: 100
+          example:
+            keys.driver: keys.local
+        module_config:
+          type: object
+          description: |
+            The configuration of the module of each slot of the interface catalog:
+            the slot name to a JSON object. Each module gives a JSON Schema for its
+            configuration. A missing configuration is an empty object. A module
+            without a schema accepts only an empty object. The built-in modules have
+            no configuration. A response gives each stored configuration.
+
+            The configuration must not contain a secret value.
+
+            OathID examines the configuration of a slot when the configuration or
+            the module of the slot changes. Thus a change of the module of a slot
+            can make a change of its configuration necessary. A merge patch with `null`
+            for a slot removes its configuration. If the configuration is not
+            correct, the response is `validation_failed` with a pointer that starts
+            with `/settings/module_config/<slot>` and one of these codes:
+
+            - `invalid`: the slot does not exist, the slot has no module, or the
+              configuration does not agree with the schema of the module. The
+              pointer gives the location in the configuration.
+            - `not_found`: the binary has no module of the slot.
+          additionalProperties:
+            type: [object, 'null']
+            description: The configuration of the slot. In a merge patch, `null` removes it. A response never gives `null`.
+          example:
+            sms.provider:
+              region: eu
+    HookSettings:
+      type: object
+      description: The hooks of the tenant. `api/openapi/hooks.yaml` gives the request and response bodies.
+      properties:
+        before_registration:
+          $ref: '#/components/schemas/HookConfig'
+        after_registration:
+          $ref: '#/components/schemas/HookConfig'
+        before_token:
+          $ref: '#/components/schemas/HookConfig'
+        migrate_credential:
+          description: |
+            The request of this hook contains a password, thus its `url` must use
+            `https`. In place of `url`, `module` = `directory` makes OathID do the
+            check of the password with a bind to the directory module of the tenant
+            (`ModuleHookConfig`).
+          oneOf:
+            - allOf:
+                - $ref: '#/components/schemas/HookConfig'
+                - type: [object, 'null']
+                  properties:
+                    url:
+                      type: string
+                      pattern: '^https://'
+            - $ref: '#/components/schemas/ModuleHookConfig'
+    HookConfig:
+      type: [object, 'null']
+      required: [url]
+      properties:
+        url:
+          type: string
+          format: uri
+        timeout_ms:
+          type: integer
+          minimum: 100
+          maximum: 10000
+          default: 2000
+        failure_policy:
+          type: string
+          enum: [fail_closed, fail_open]
+          default: fail_closed
+        secret:
+          type: string
+          writeOnly: true
+          description: |
+            The Standard Webhooks secret: `whsec_` and 16 to 64 bytes in standard
+            Base64. It is required when you add a hook. OathID never returns it.
+            A merge patch without `secret` keeps the stored secret.
+    ModuleHookConfig:
+      type: object
+      description: |
+        A `migrate_credential` hook without a URL. OathID does the check of the
+        password with the module of the tenant. The results are the results of the
+        hook:
+
+        - A correct password gives `migrate` with the traits of the mapping of the
+          module. No identifier of the new identity has the verified state.
+        - An incorrect password gives `reject`.
+        - An unknown identifier gives `not_found`.
+        - A different error gives the failure policy.
+
+        The hook is possible only with a module in the slot `directory`. Else the
+        response is `validation_failed` with the pointer
+        `/settings/hooks/migrate_credential/module`. The hook has no `secret`:
+        OathID ignores a secret.
+      required: [module]
+      properties:
+        module:
+          type: string
+          enum: [directory]
+          description: '`directory`: a bind to the directory module of the tenant.'
+        timeout_ms:
+          type: integer
+          minimum: 100
+          maximum: 10000
+          default: 2000
+        failure_policy:
+          type: string
+          enum: [fail_closed, fail_open]
+          default: fail_closed
+    Tenant:
+      type: object
+      required: [id, slug, name, issuer, ui_url, settings, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          example: ten_01JF6P
+        slug:
+          type: string
+          example: dev
+        name:
+          type: string
+        domain:
+          type: [string, 'null']
+          example: localhost:8000
+        issuer:
+          type: string
+          format: uri
+          example: http://localhost:8000
+        ui_url:
+          type: string
+          format: uri
+          example: http://localhost:8000
+        settings:
+          $ref: '#/components/schemas/TenantSettings'
+        warnings:
+          type: array
+          readOnly: true
+          description: |
+            Read only. Only the read of one tenant (`GET /tenants/{tenant_id}`) gives
+            this member: the codes of the problems of the configuration of the tenant. The admin UI shows each code
+            with the key `warning.<code>`.
+
+            - `breached_passwords_missing`: a flow definition of the tenant has the
+              method `password`, and no bundle of the type `breached_passwords` is
+              loaded. Key `warning.breached_passwords_missing`: "Passwords are on, but
+              no list of breached passwords is loaded."
+            - `migrate_credential_timing`: the tenant has the hook `migrate_credential`
+              and the tenant setting `sign_in_form` = `uniform`. The time of the hook call can
+              show that an identifier is not in the store. Key
+              `warning.migrate_credential_timing`: "The migrate_credential hook can
+              show that an account does not exist, because the sign-in form is
+              uniform."
+            - `sms_smpp_plaintext`: the tenant uses the module `sms.smpp` with `tls`
+              = `false`. The system ID and the password go over the link without
+              encryption. Key `warning.sms_smpp_plaintext`: "The SMPP connector
+              sends the password without encryption."
+
+            Other codes can occur in a subsequent release.
+          items:
+            type: string
+          example: [breached_passwords_missing]
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    TenantCreate:
+      type: object
+      required: [slug, name]
+      properties:
+        slug:
+          type: string
+          pattern: '^[a-z0-9][a-z0-9-]{1,62}$'
+        name:
+          type: string
+        domain:
+          type: [string, 'null']
+          description: The host (and optional port) of the tenant. If set and `issuer` is not set, the issuer is `https://{domain}`.
+        issuer:
+          type: string
+          format: uri
+          description: |
+            The issuer URL. It is required if `domain` is not set. A tenant without a
+            domain must have an issuer that ends with `/t/{slug}`.
+        ui_url:
+          type: string
+          format: uri
+          description: The URL of the user-facing UI. The default is the issuer URL.
+        settings:
+          $ref: '#/components/schemas/TenantSettings'
+    TenantUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        domain:
+          type: [string, 'null']
+        issuer:
+          type: string
+          format: uri
+        ui_url:
+          type: string
+          format: uri
+        settings:
+          $ref: '#/components/schemas/TenantSettings'
+    TenantList:
+      type: object
+      required: [data, next_cursor]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Tenant'
+        next_cursor:
+          $ref: '#/components/schemas/NextCursor'
+    ClientFields:
+      type: object
+      properties:
+        name:
+          type: string
+        first_party:
+          type: boolean
+          default: false
+          description: |
+            Only a first-party client can start native flows and use the session
+            endpoints with an access token. A client without this flag gets the codes
+            and the tokens of a person only after the consent of the person: the
+            sign-in flow then has the step `consent`. The person can revoke the
+            consent in the `settings` flow.
+        redirect_uris:
+          type: array
+          items:
+            type: string
+        post_logout_redirect_uris:
+          type: array
+          items:
+            type: string
+        allowed_origins:
+          type: array
+          items:
+            type: string
+          description: The origins for CORS and for the `return_to` of browser flows.
+        grant_types:
+          type: array
+          items:
+            type: string
+            enum: [authorization_code, refresh_token, client_credentials]
+          default: [authorization_code, refresh_token]
+        scopes:
+          type: array
+          items:
+            type: string
+          default: [openid, profile, email, offline_access]
+        token_endpoint_auth_method:
+          type: string
+          enum: [none, client_secret_basic, private_key_jwt]
+          description: '`none` is for public clients with PKCE.'
+        jwks:
+          type: [object, 'null']
+          description: The public keys of the client for `private_key_jwt`, as a JWK Set.
+          additionalProperties: true
+        id_token_signed_response_alg:
+          type: string
+          enum: [RS256, ES256]
+          default: RS256
+          description: |
+            The algorithm of the ID tokens and of the access tokens of the client.
+            OathID signs them with the current tenant key of this algorithm. RS256
+            uses an RSA key. ES256 uses an EC key on the curve P-256.
+        theme_id:
+          type: [string, 'null']
+        consent_policy_version:
+          type: string
+          maxLength: 64
+          default: '1'
+          description: |
+            The version of the consent policy text of the client. A consent of a person
+            applies to one version. After a change of the version, the next
+            authorization request of the client shows the consent step again. The
+            tokens of the previous consent stay valid until the person accepts the new
+            version. Then a token is valid only if the new consent contains its
+            scopes. A refresh can ask for fewer scopes. An empty value or `null` in a
+            merge patch sets the default.
+          example: '2026-12'
+        ios_app_ids:
+          type: array
+          maxItems: 20
+          uniqueItems: true
+          default: []
+          items:
+            type: string
+            maxLength: 255
+            pattern: '^[A-Z0-9]{10}\.[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*$'
+          description: |
+            The iOS apps of the client that use the passkeys of the tenant: the app ID
+            `<Team ID>.<bundle ID>` of each app. The file
+            `/.well-known/apple-app-site-association` of the tenant lists them in
+            `webcredentials.apps`. Only a first-party client can have native apps.
+            Else the request gets `validation_failed` with the field error
+            `first_party_required`. `null` in a merge patch removes all iOS apps.
+          example: [ABCDE12345.com.example.app]
+        android_apps:
+          type: array
+          maxItems: 20
+          default: []
+          items:
+            $ref: '#/components/schemas/AndroidApp'
+          description: |
+            The Android apps of the client that use the passkeys of the tenant. The
+            file `/.well-known/assetlinks.json` of the tenant gives each app the
+            relation `delegate_permission/common.get_login_creds`. The WebAuthn check
+            of the tenant accepts the origin `android:apk-key-hash:` of each
+            fingerprint, together with the web origins. Only a first-party client can
+            have native apps. `null` in a merge patch removes all Android apps.
+    AndroidApp:
+      type: object
+      required: [package_name, sha256_cert_fingerprints]
+      properties:
+        package_name:
+          type: string
+          maxLength: 255
+          pattern: '^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$'
+          example: com.example.app
+        sha256_cert_fingerprints:
+          type: array
+          minItems: 1
+          maxItems: 10
+          uniqueItems: true
+          items:
+            type: string
+            pattern: '^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){31}$'
+          description: |
+            The SHA-256 fingerprints of the signing certificates of the app: 32 bytes
+            in hex, with a colon between two bytes. OathID keeps them in uppercase.
+          example: ['14:6D:E9:83:C5:73:06:50:D8:EE:B9:95:2F:34:FC:64:16:A0:83:42:E6:1D:BE:A8:8A:04:96:B2:3F:CF:44:E5']
+    ClientCreate:
+      allOf:
+        - $ref: '#/components/schemas/ClientFields'
+        - type: object
+          required: [name, token_endpoint_auth_method]
+          properties:
+            id:
+              type: string
+              pattern: '^cli_[0-9A-Za-z_]+$'
+              description: An optional fixed client ID. If it is not given, OathID makes one.
+    ClientUpdate:
+      $ref: '#/components/schemas/ClientFields'
+    Client:
+      allOf:
+        - $ref: '#/components/schemas/ClientFields'
+        - type: object
+          required: [id, name, type, first_party, redirect_uris, grant_types, token_endpoint_auth_method, created_at, updated_at]
+          properties:
+            id:
+              type: string
+              example: cli_sample
+            type:
+              type: string
+              enum: [public, confidential]
+              readOnly: true
+            created_at:
+              type: string
+              format: date-time
+            updated_at:
+              type: string
+              format: date-time
+    ClientWithSecret:
+      allOf:
+        - $ref: '#/components/schemas/Client'
+        - type: object
+          properties:
+            client_secret:
+              type: string
+              description: Shown one time only.
+    ClientList:
+      type: object
+      required: [data, next_cursor]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Client'
+        next_cursor:
+          $ref: '#/components/schemas/NextCursor'
+    Identifier:
+      type: object
+      required: [type, value, verified]
+      properties:
+        type:
+          type: string
+          enum: [email, phone]
+        value:
+          type: string
+          description: Lowercase for an email address, E.164 for a phone number.
+        verified:
+          type: boolean
+        verified_at:
+          type: [string, 'null']
+          format: date-time
+    IdentityLock:
+      type: object
+      required: [cause, until]
+      properties:
+        cause:
+          type: string
+          description: The cause code of the lock.
+          example: code_guessing
+        until:
+          type: string
+          format: date-time
+    Identity:
+      type: object
+      required: [id, schema_id, state, traits, identifiers, lock, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          example: idn_01JF6T
+        schema_id:
+          type: string
+          example: sch_default
+        state:
+          type: string
+          enum: [active, disabled]
+        traits:
+          type: object
+          additionalProperties: true
+          example:
+            email: ada@example.com
+            name: Ada
+        identifiers:
+          type: array
+          items:
+            $ref: '#/components/schemas/Identifier'
+        lock:
+          oneOf:
+            - $ref: '#/components/schemas/IdentityLock'
+            - type: 'null'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    IdentityCreate:
+      type: object
+      required: [traits]
+      properties:
+        schema_id:
+          type: string
+          default: sch_default
+        state:
+          type: string
+          enum: [active, disabled]
+          default: active
+        traits:
+          type: object
+          additionalProperties: true
+        verified:
+          type: boolean
+          default: false
+          description: If `true`, OathID marks the identifiers from the traits as verified.
+    IdentityUpdate:
+      type: object
+      properties:
+        state:
+          type: string
+          enum: [active, disabled]
+        traits:
+          type: object
+          additionalProperties: true
+    IdentityList:
+      type: object
+      required: [data, next_cursor]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Identity'
+        next_cursor:
+          $ref: '#/components/schemas/NextCursor'
+    IdentityImportLine:
+      type: object
+      description: |
+        One line of the NDJSON body of an identity import: one identity. The identity
+        schema validates the traits.
+      required: [traits, identifiers]
+      properties:
+        traits:
+          type: object
+          additionalProperties: true
+          example:
+            email: ada@example.com
+            name: Ada
+        identifiers:
+          type: array
+          items:
+            type: object
+            required: [type, value, verified]
+            properties:
+              type:
+                type: string
+                enum: [email, phone]
+              value:
+                type: string
+                description: An email address, or a phone number in the E.164 format.
+              verified:
+                type: boolean
+        credentials:
+          type: array
+          description: Optional. The password of the identity.
+          items:
+            type: object
+            required: [type, hash]
+            properties:
+              type:
+                type: string
+                enum: [password]
+              hash:
+                type: string
+                pattern: '^\$(argon2id|pbkdf2-sha256|scrypt|2a|2b|2y)\$'
+                description: |
+                  A password hash in the PHC string format or the bcrypt format: it
+                  starts with `$argon2id$`, `$pbkdf2-sha256$`, `$scrypt$`, `$2a$`,
+                  `$2b$` or `$2y$`.
+    IdentityImportSource:
+      type: object
+      description: |
+        The JSON body of an identity import from a source of the tenant, in place of
+        the NDJSON body.
+      required: [source]
+      properties:
+        source:
+          type: string
+          enum: [directory]
+          description: |
+            `directory`: the accounts of the directory module of the tenant (the slot
+            `directory`).
+          example: directory
+    IdentityImportError:
+      type: object
+      description: One line with an error. It contains no value from the file.
+      required: [line, code]
+      properties:
+        line:
+          type: integer
+          minimum: 1
+          description: The line number in the file. The first line is 1.
+        code:
+          type: string
+          example: identifier_taken
+        field:
+          type: string
+          description: The field of the line with the error.
+          example: /identifiers/0/value
+    IdentityImport:
+      type: object
+      description: An identity import job.
+      required: [id, state, total, passed, failed, skipped, errors, errors_truncated, created_at, completed_at]
+      properties:
+        id:
+          type: string
+          example: imp_01JF7B
+        state:
+          type: string
+          enum: [queued, running, completed, failed]
+        total:
+          type: integer
+          minimum: 0
+          description: The number of lines.
+        passed:
+          type: integer
+          minimum: 0
+          description: The number of lines that made an identity.
+        failed:
+          type: integer
+          minimum: 0
+          description: The number of lines with an error.
+        skipped:
+          type: integer
+          minimum: 0
+          description: The number of lines whose identifiers all belong to one identity that exists.
+        errors:
+          type: array
+          maxItems: 100
+          description: The first 100 errors.
+          items:
+            $ref: '#/components/schemas/IdentityImportError'
+        errors_truncated:
+          type: boolean
+          description: '`true` if the job has more than 100 errors.'
+        created_at:
+          type: string
+          format: date-time
+        completed_at:
+          type: [string, 'null']
+          format: date-time
+    IdentityImportList:
+      type: object
+      required: [data, next_cursor]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/IdentityImport'
+        next_cursor:
+          $ref: '#/components/schemas/NextCursor'
+    Credential:
+      type: object
+      required: [id, type, created_at]
+      properties:
+        id:
+          type: string
+          example: crd_01JF6V
+        type:
+          type: string
+          enum: [passkey, security_key, totp, recovery_codes, password, connection]
+          description: |
+            `password`: a password hash. `connection`: the link to the account of the
+            person at an upstream provider. The secret of a credential never occurs in
+            a response.
+        connection_id:
+          type: string
+          description: |
+            The type `connection` only. The ID of the connection. A read does not give
+            the subject of the provider.
+          example: con_01JF7A
+        name:
+          type: [string, 'null']
+        aaguid:
+          type: [string, 'null']
+        transports:
+          type: array
+          items:
+            type: string
+        backed_up:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        last_used_at:
+          type: [string, 'null']
+          format: date-time
+    CredentialList:
+      type: object
+      required: [data, next_cursor]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Credential'
+        next_cursor:
+          $ref: '#/components/schemas/NextCursor'
+    Session:
+      type: object
+      required: [id, identity_id, amr, acr, authenticated_at, expires_at]
+      properties:
+        id:
+          type: string
+          example: ses_01JF6U
+        identity_id:
+          type: string
+        amr:
+          type: array
+          items:
+            type: string
+        acr:
+          type: string
+        authenticated_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        revoked_at:
+          type: [string, 'null']
+          format: date-time
+        revoke_cause:
+          type: [string, 'null']
+          example: refresh_token_reuse
+        ip_address:
+          type: [string, 'null']
+        user_agent:
+          type: [string, 'null']
+        created_at:
+          type: string
+          format: date-time
+    IdentityExport:
+      type: object
+      description: |
+        All data of one identity, without secrets: no token hashes, no TOTP secret, no
+        hashes of recovery codes and no key material of passkeys. An audit event has
+        `ip_address` only if the identity is its actor.
+      required: [exported_at, identity, identifiers, credentials, sessions, devices, consents, audit_events]
+      properties:
+        exported_at:
+          type: string
+          format: date-time
+        identity:
+          type: object
+          required: [id, schema_id, state, traits, created_at, updated_at]
+          properties:
+            id:
+              type: string
+              example: idn_01JF6T
+            schema_id:
+              type: string
+            state:
+              type: string
+              example: active
+            traits:
+              type: object
+              additionalProperties: true
+            created_at:
+              type: string
+              format: date-time
+            updated_at:
+              type: string
+              format: date-time
+        identifiers:
+          type: array
+          items:
+            type: object
+            required: [type, value, verified, verified_at, created_at]
+            properties:
+              type:
+                type: string
+                example: email
+              value:
+                type: string
+              verified:
+                type: boolean
+              verified_at:
+                type: [string, 'null']
+                format: date-time
+              created_at:
+                type: string
+                format: date-time
+        credentials:
+          type: array
+          items:
+            type: object
+            required: [id, type, name, transports, created_at, last_used_at]
+            properties:
+              id:
+                type: string
+              type:
+                type: string
+                example: passkey
+                description: '`passkey`, `security_key`, `totp`, `recovery_codes`, `password` or `connection`. Other values can occur in a subsequent release.'
+              name:
+                type: [string, 'null']
+              transports:
+                type: array
+                items:
+                  type: string
+              created_at:
+                type: string
+                format: date-time
+              last_used_at:
+                type: [string, 'null']
+                format: date-time
+        sessions:
+          type: array
+          description: All sessions of the identity, also the revoked and the expired sessions that the database keeps.
+          items:
+            type: object
+            required: [id, created_at, authenticated_at, expires_at, revoked_at, revoke_cause, amr, acr, methods, device]
+            properties:
+              id:
+                type: string
+              created_at:
+                type: string
+                format: date-time
+              authenticated_at:
+                type: string
+                format: date-time
+              expires_at:
+                type: string
+                format: date-time
+              revoked_at:
+                type: [string, 'null']
+                format: date-time
+              revoke_cause:
+                type: [string, 'null']
+              amr:
+                type: array
+                items:
+                  type: string
+              acr:
+                type: string
+              methods:
+                type: array
+                items:
+                  type: string
+              device:
+                type: object
+                required: [user_agent, ip_address]
+                properties:
+                  user_agent:
+                    type: [string, 'null']
+                  ip_address:
+                    type: [string, 'null']
+        devices:
+          type: array
+          description: |
+            All known devices of the identity (browsers with a device cookie of the
+            identity), also the revoked and the expired devices that the database keeps.
+            The export never gives the device cookie.
+          items:
+            type: object
+            required: [id, created_at, last_used_at, expires_at, revoked_at, user_agent]
+            properties:
+              id:
+                type: string
+                example: dvc_01JF6V
+              created_at:
+                type: string
+                format: date-time
+              last_used_at:
+                type: string
+                format: date-time
+              expires_at:
+                type: string
+                format: date-time
+              revoked_at:
+                type: [string, 'null']
+                format: date-time
+              user_agent:
+                type: [string, 'null']
+        consents:
+          type: array
+          description: The consent records of the identity, also the revoked records.
+          items:
+            type: object
+            required: [client_id, client_name, purpose, policy_version, scopes, granted_at, updated_at, revoked_at]
+            properties:
+              client_id:
+                type: string
+              client_name:
+                type: string
+              purpose:
+                type: string
+              policy_version:
+                type: string
+              scopes:
+                type: array
+                items:
+                  type: string
+              granted_at:
+                type: string
+                format: date-time
+              updated_at:
+                type: string
+                format: date-time
+              revoked_at:
+                type: [string, 'null']
+                format: date-time
+        audit_events:
+          type: array
+          description: |
+            The audit events with the identity as the actor or the target, and the events of
+            its sessions and credentials, the oldest first.
+          items:
+            type: object
+            required: [id, time, action, actor, target, cause_codes, details, ip_address]
+            properties:
+              id:
+                type: string
+              time:
+                type: string
+                format: date-time
+              action:
+                type: string
+                example: session.created
+              actor:
+                type: object
+                required: [type, id]
+                properties:
+                  type:
+                    type: string
+                    example: identity
+                  id:
+                    type: [string, 'null']
+              target:
+                type: object
+                required: [type, id]
+                properties:
+                  type:
+                    type: string
+                    example: identity
+                  id:
+                    type: [string, 'null']
+              cause_codes:
+                type: array
+                items:
+                  type: string
+              details:
+                type: object
+                additionalProperties: true
+              ip_address:
+                type: [string, 'null']
+    SessionList:
+      type: object
+      required: [data, next_cursor]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Session'
+        next_cursor:
+          $ref: '#/components/schemas/NextCursor'
+    IdentitySchemaCreate:
+      type: object
+      required: [name, schema]
+      properties:
+        id:
+          type: string
+          pattern: '^sch_[0-9A-Za-z_]+$'
+        name:
+          type: string
+        schema:
+          type: object
+          description: |
+            A JSON Schema (draft 2020-12) for the traits. A string property with
+            `"x-oathid": {"identifier": "email"}` is an email identifier. A string
+            property with `"x-oathid": {"identifier": "phone"}` is a phone identifier:
+            OathID keeps the phone number in the E.164 format. The keyword
+            `required` of the schema marks the necessary traits. The step `profile` of
+            the Flow API shows an input for each necessary trait that the identity does
+            not have.
+          additionalProperties: true
+    IdentitySchema:
+      allOf:
+        - $ref: '#/components/schemas/IdentitySchemaCreate'
+        - type: object
+          required: [id, created_at]
+          properties:
+            created_at:
+              type: string
+              format: date-time
+    SchemaList:
+      type: object
+      required: [data, next_cursor]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/IdentitySchema'
+        next_cursor:
+          $ref: '#/components/schemas/NextCursor'
+    FlowDefinitionUpdate:
+      type: object
+      required: [enabled, methods]
+      properties:
+        enabled:
+          type: boolean
+        methods:
+          type: array
+          description: |
+            The sign-in methods of the flow, in the sequence of the UI: `passkey`,
+            `email_code`, `password`, `sms_code` and `magic_link`. A tenant enables a
+            method when it adds the method, thus `password`, `sms_code` and
+            `magic_link` are off by default. While the tenant setting `sms_countries` is
+            empty, the method `sms_code` gets `400` with the problem
+            `validation_failed`. For the method `sms_code`, the identity schema of
+            the flow definition must also have a phone identifier trait. Else the
+            response is `400` with the problem `validation_failed` and the pointer
+            `/methods`. The method `magic_link` sends an email with a sign-in
+            link and a code. For the `settings` flow: the credentials that a person can
+            manage, `passkey`, `security_key`, `totp` and `recovery_code`. For the
+            `recovery` flow: the recovery methods, `email_code` and `recovery_code`.
+          items:
+            type: string
+            enum: [passkey, email_code, security_key, totp, recovery_code, password, sms_code, magic_link]
+        profile_step:
+          type: string
+          enum: [missing_traits, registration]
+          default: missing_traits
+          description: |
+            `sign_in` and `registration` only. When the step `profile` occurs. The
+            keyword `required` of the identity schema marks the necessary traits.
+
+            - `missing_traits`: after each sign-in and each registration, if the
+              identity does not have a necessary trait of the schema of the flow
+              definition.
+            - `registration`: after a registration only.
+
+            An upstream registration that does not give a necessary trait always gets
+            the step. The step shows a trait of the type `string`, `number`, `integer`
+            or `boolean`. It converts the text value of a `number` or `integer` trait
+            to a number before the schema check. The schema of a `sign_in` or
+            `registration` flow definition must not have a necessary trait of the type
+            `object` or `array`. Else the response is `400` with the problem
+            `validation_failed` and the pointer `/schema_id`.
+        registration_enabled:
+          type: boolean
+          description: '`sign_in` only. If `true`, an unknown identifier starts a registration.'
+        passkey_enrollment:
+          type: string
+          enum: [offer, skip]
+          description: After a registration, `offer` adds the step `passkey_enroll`.
+        schema_id:
+          type: string
+    FlowDefinition:
+      allOf:
+        - $ref: '#/components/schemas/FlowDefinitionUpdate'
+        - type: object
+          required: [type, updated_at]
+          properties:
+            type:
+              type: string
+              enum: [sign_in, registration, verification, recovery, settings]
+            updated_at:
+              type: string
+              format: date-time
+    ThemeWrite:
+      type: object
+      properties:
+        name:
+          type: string
+        client_id:
+          type: [string, 'null']
+          description: If `null`, the theme is the default theme of the tenant.
+        tokens:
+          type: object
+          description: |
+            Design tokens, for the light color scheme and for the tokens that are not
+            colors. Each color token of the UIs must be `#rgb` or `#rrggbb`. Each
+            color pair must have the contrast of WCAG 2.2 level AA. A token that is
+            not set has the built-in value of the UI.
+          additionalProperties:
+            type: string
+        tokens_dark:
+          type: [object, 'null']
+          description: |
+            Optional. The color tokens for the dark color scheme, with the same names
+            as `tokens`. The same rules apply. A token that is not set has the
+            built-in dark value of the UI. `null` or an empty object is the same as
+            no dark set. Send `null` in an update to remove the set. A theme without
+            a dark set has no `tokens_dark` member.
+          additionalProperties:
+            type: string
+        logo_url:
+          type: [string, 'null']
+          format: uri
+        legal_links:
+          type: array
+          items:
+            type: object
+            required: [key, url]
+            properties:
+              key:
+                type: string
+              text:
+                type: string
+              url:
+                type: string
+                format: uri
+        languages:
+          type: array
+          items:
+            type: string
+        texts:
+          type: object
+          additionalProperties:
+            type: object
+            additionalProperties:
+              type: string
+    Theme:
+      allOf:
+        - $ref: '#/components/schemas/ThemeWrite'
+        - type: object
+          required: [id, name, tokens, created_at, updated_at]
+          properties:
+            id:
+              type: string
+              example: thm_01JF6W
+            created_at:
+              type: string
+              format: date-time
+            updated_at:
+              type: string
+              format: date-time
+    ThemeList:
+      type: object
+      required: [data, next_cursor]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Theme'
+        next_cursor:
+          $ref: '#/components/schemas/NextCursor'
+    VelocityRule:
+      type: object
+      required: [window_seconds, delay_threshold, block_threshold]
+      properties:
+        window_seconds:
+          type: integer
+          minimum: 1
+        delay_threshold:
+          type: integer
+          minimum: 1
+          description: From this count in the window, the action is `delay`.
+        block_threshold:
+          type: integer
+          minimum: 1
+          description: From this count in the window, the action is `block`.
+    RiskPolicy:
+      type: object
+      required: [ip_velocity, identifier_velocity, ip_identifiers, code_guessing, delay_ms]
+      description: |
+        The risk policy of the tenant. Each rule that applies adds its cause code:
+        `ip_velocity`, `identifier_velocity`, `ip_identifiers` or `code_guessing`.
+        The strongest action wins: `block`, then `delay`, then `allow`.
+      properties:
+        ip_velocity:
+          description: Flow submits from one IP address.
+          allOf:
+            - $ref: '#/components/schemas/VelocityRule'
+          default: { window_seconds: 300, delay_threshold: 30, block_threshold: 60 }
+        identifier_velocity:
+          description: |
+            Flow submits for one identifier. This rule never blocks a submit that can
+            sign in, because anybody who knows the identifier could then stop the
+            sign-ins of its owner (record 0023). For these submits, the action is
+            `delay` from `delay_threshold`, and also from `block_threshold`. Only the
+            request of the `settings` flow that sends a code to a new email address gets
+            `block` from `block_threshold`. That block protects the owner of the address
+            against emails, and it stops no sign-in.
+          allOf:
+            - $ref: '#/components/schemas/VelocityRule'
+          default: { window_seconds: 900, delay_threshold: 6, block_threshold: 12 }
+        ip_identifiers:
+          description: Different identifiers from one IP address.
+          allOf:
+            - $ref: '#/components/schemas/VelocityRule'
+          default: { window_seconds: 600, delay_threshold: 5, block_threshold: 10 }
+        code_guessing:
+          type: object
+          required: [max_failures, lock_seconds]
+          description: |
+            Incorrect email codes and new codes. The rule never locks an identifier
+            (record 0023).
+
+            - Each source: after `max_failures` incorrect codes from one IP address in
+              `lock_seconds`, the risk engine blocks the email codes of that IP address
+              for `lock_seconds` (at most one day). After 3 x `max_failures` incorrect
+              codes from one network (the /24 of an IPv4 address, the /64 of an IPv6
+              address), it blocks the email codes of that network. Then each code
+              submit and each resend of a code from that source gets `429`
+              `rate_limited` with the cause code `code_guessing`. The start of a flow,
+              the identifier step and the other methods stay possible. Other sources
+              stay possible for the same identifier.
+            - Each identifier, incorrect codes: after 3 incorrect codes for one
+              identifier in `lock_seconds`, each code submit for that identifier gets
+              the action `delay` with the cause code `code_guessing`. The delay is
+              `delay_ms`, and it doubles for each more incorrect code, to a maximum of
+              10 seconds.
+            - Each identifier, new codes: the first `free_codes` codes for one
+              identifier in 24 hours have no wait. Before code number `free_codes` + k
+              (k >= 1), at least 2^k minutes must pass after the previous code, to a
+              maximum of `max_code_wait_seconds`. During the wait, the request for a
+              code gets `400` with the message `error.code_wait` or
+              `error.resend_limit`, and OathID sends no email. When an identifier
+              passes `free_codes`, the risk engine records the action `delay` with the
+              cause code `code_send_velocity`. With the defaults, one identifier gets
+              at most 19 codes in 24 hours (3 free, then waits of 2, 4, 8, 16, 32, 64
+              and 120 minutes). Each code has 5 tries, thus a person can guess at most
+              95 times in 24 hours, from 1,000,000 possible codes.
+          properties:
+            max_failures:
+              type: integer
+              minimum: 1
+              default: 10
+            lock_seconds:
+              type: integer
+              minimum: 1
+              default: 900
+            free_codes:
+              type: integer
+              minimum: 0
+              maximum: 1000000
+              default: 3
+              description: Optional. The codes for one identifier in 24 hours without a wait.
+            max_code_wait_seconds:
+              type: integer
+              minimum: 0
+              maximum: 86400
+              default: 7200
+              description: Optional. The maximum wait before a new code for one identifier. 0 gives no wait.
+        delay_ms:
+          type: integer
+          minimum: 0
+          maximum: 10000
+          default: 1500
+          description: |
+            The time that the action `delay` adds to a response. For incorrect codes
+            for one identifier, the delay starts at this time and doubles (see
+            `code_guessing`).
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+    ConnectionFields:
+      type: object
+      description: |
+        The members of a connection that an update can change.
+
+        Server-side calls: OathID calls the URLs of the connection, for example the
+        discovery of `issuer`, `idp_metadata_url`, the token endpoint and the userinfo
+        endpoint. Tenant staff give these URLs. OathID uses `https` only. It refuses an
+        address that is loopback, link-local or private (IPv4 and IPv6).
+
+        The dialer of each TCP connection examines the address, not only the result of
+        the DNS lookup. Thus OathID also refuses an address from DNS rebinding and a
+        redirect to a private address. The operator configuration
+        `OATHID_UPSTREAM_ALLOWED_NETWORKS` (a list of CIDR prefixes) lets OathID use a
+        private network, for example an internal provider at an air-gapped site.
+      properties:
+        name:
+          type: string
+          description: The name of the connection for the button "Continue with {name}".
+          example: Google
+        enabled:
+          type: boolean
+          description: |
+            Each enabled connection with `button` = `true` occurs in the `sign_in` and
+            `registration` flows of the tenant. No member of a flow definition selects
+            connections. A disabled connection gives no `redirect` node, and its
+            callback gives `error.connection_failed`.
+        button:
+          type: boolean
+          default: true
+          description: |
+            If `true`, the step `identifier` of the Flow API has a `redirect` node for
+            the connection. If `false`, only the email domains of `domains` go to the
+            connection. A connection without a button and without a domain gets `400`
+            with the problem `validation_failed` and the pointer `/button`.
+        domains:
+          type: array
+          default: []
+          maxItems: 100
+          items:
+            type: string
+          description: |
+            Email domains. The Admin API stores each domain in lowercase, in the IDNA
+            ASCII form. In the step `identifier` of the Flow API, an email address with
+            one of these domains goes to this connection, for each method. OathID
+            matches the domain exactly, without subdomains. A disabled connection
+            routes no domain. A domain belongs to one connection of the tenant only: a
+            domain of a different connection gets `409` with the problem `conflict`.
+            Only the Admin API can add a domain.
+            A connection has a maximum of 100 domains. A connection of the type `saml`
+            is for browser flows only (record 0032, item 81): in a native flow, an
+            address of its domain gets `error.connection_unavailable`.
+          example: [example.com]
+        trust_email_verified:
+          type: boolean
+          description: |
+            If `true`, an email address that the provider marks as verified becomes a
+            verified identifier. Else the address becomes an unverified identifier.
+            The default is `true` for the presets `google` and `apple`, and `false` for
+            each other connection. Some providers give an email claim that the account
+            holder can change, for example multi-tenant applications of Microsoft
+            Entra ID.
+
+            An unverified identifier that a connection added gives no sign-in with a
+            code, a link or a password. It does not stop a registration of the same
+            address. When a person proves the address with a code, OathID removes the
+            unverified identifier from the other identity, and writes an audit event.
+            Thus two identities can have the same unverified address. A sign-in finds
+            an identity only through a verified identifier, or through an unverified
+            identifier that no connection added.
+        client_id:
+          type: string
+          description: OIDC and OAuth 2. The client ID at the provider.
+        client_secret:
+          type: string
+          writeOnly: true
+          description: |
+            OIDC and OAuth 2. The client secret at the provider. OathID never returns
+            it: a read gives `client_secret_set`. A merge patch without
+            `client_secret` keeps the stored secret.
+        issuer:
+          type: string
+          format: uri
+          pattern: '^https://'
+          description: OIDC. The issuer of the provider for the discovery.
+          example: https://accounts.google.com
+        authorization_endpoint:
+          type: string
+          format: uri
+          pattern: '^https://'
+          description: OAuth 2, and OIDC without discovery.
+        token_endpoint:
+          type: string
+          format: uri
+          pattern: '^https://'
+          description: OAuth 2, and OIDC without discovery.
+        userinfo_endpoint:
+          type: string
+          format: uri
+          pattern: '^https://'
+          description: OAuth 2, and OIDC without discovery.
+        scopes:
+          type: array
+          items:
+            type: string
+          description: The scopes of the authorization request.
+          example: [openid, email, profile]
+        mapping:
+          type: object
+          additionalProperties:
+            type: string
+          description: |
+            An object from a trait to a claim or a SAML attribute. The identity schema
+            validates the traits.
+          example:
+            email: email
+            name: name
+        saml:
+          $ref: '#/components/schemas/ConnectionSaml'
+        apple:
+          $ref: '#/components/schemas/ConnectionApple'
+    ConnectionSaml:
+      type: object
+      description: SAML 2.0 only. Give `idp_metadata_url` or `idp_metadata_xml`.
+      properties:
+        idp_metadata_url:
+          type: string
+          format: uri
+          pattern: '^https://'
+          description: The URL of the metadata of the identity provider.
+        idp_metadata_xml:
+          type: string
+          description: The metadata document of the identity provider.
+        entity_id:
+          type: string
+          description: |
+            The entity ID of the identity provider. The entity ID of OathID as the
+            service provider is `saml_metadata_url`.
+    ConnectionApple:
+      type: object
+      description: The preset `apple` only. The values for the client secret JWT.
+      properties:
+        team_id:
+          type: string
+          example: ABCDE12345
+        key_id:
+          type: string
+          example: XYZ987XYZ9
+        private_key:
+          type: string
+          writeOnly: true
+          description: |
+            The private key in PEM format. OathID never returns it: a read gives
+            `private_key_set`. A merge patch without `private_key` keeps the stored key.
+        private_key_set:
+          type: boolean
+          readOnly: true
+          description: '`true` if the connection has a private key.'
+    ConnectionCreate:
+      allOf:
+        - $ref: '#/components/schemas/ConnectionFields'
+        - type: object
+          required: [type, name, enabled]
+          properties:
+            type:
+              $ref: '#/components/schemas/ConnectionType'
+            preset:
+              $ref: '#/components/schemas/ConnectionPreset'
+    ConnectionUpdate:
+      $ref: '#/components/schemas/ConnectionFields'
+    Connection:
+      allOf:
+        - $ref: '#/components/schemas/ConnectionFields'
+        - type: object
+          required: [id, type, preset, name, enabled, button, domains, trust_email_verified, client_secret_set, callback_url, created_at, updated_at]
+          properties:
+            id:
+              type: string
+              example: con_01JF7A
+            type:
+              $ref: '#/components/schemas/ConnectionType'
+            preset:
+              $ref: '#/components/schemas/ConnectionPreset'
+            client_secret_set:
+              type: boolean
+              readOnly: true
+              description: '`true` if the connection has a client secret.'
+            callback_url:
+              type: string
+              format: uri
+              readOnly: true
+              description: |
+                The redirect URI of the connection at the provider:
+                `{issuer}/v1/connections/{connection_id}/callback`.
+              example: https://login.example.com/v1/connections/con_01JF7A/callback
+            saml_metadata_url:
+              type: string
+              format: uri
+              readOnly: true
+              description: |
+                The type `saml` only. The URL of the service provider metadata of OathID
+                for the connection: `{issuer}/v1/connections/{connection_id}/saml/metadata`.
+                It is also the entity ID of OathID as the service provider.
+            created_at:
+              type: string
+              format: date-time
+            updated_at:
+              type: string
+              format: date-time
+    ConnectionType:
+      type: string
+      enum: [oidc, oauth2, saml]
+    ConnectionPreset:
+      type: [string, 'null']
+      enum: [google, apple, microsoft, facebook, github, null]
+      description: A preset gives the values of a known provider. `null` for a generic connection.
+    ConnectionList:
+      type: object
+      required: [data, next_cursor]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Connection'
+        next_cursor:
+          $ref: '#/components/schemas/NextCursor'
+    Module:
+      type: object
+      description: A module of the binary. The item has no configuration value and no secret.
+      required: [id, slot, name, interface, built_in, permitted, config_schema]
+      properties:
+        id:
+          type: string
+          description: The module ID.
+          example: sms.twilio
+        slot:
+          type: [string, 'null']
+          description: |
+            The slot of the interface catalog that selects the module, for example
+            `sms.provider`. `null` for a module without a slot, for example a social
+            connector.
+          example: sms.provider
+        name:
+          type: string
+          description: The display name of the module.
+          example: Twilio
+        interface:
+          type: string
+          description: The interface ID of the module (the package, the Go interface and the version).
+          example: sms.Sender/v1
+        built_in:
+          type: boolean
+          description: |
+            `true` for the built-in module of a slot: a tenant without a value for the
+            slot in `settings.modules` uses it.
+        permitted:
+          type: boolean
+          description: |
+            `false` if the deployment refuses the module, for example `sms.console`
+            outside the `dev` role. The admin app then does not offer the module.
+        config_schema:
+          type: [object, 'null']
+          additionalProperties: true
+          description: |
+            The JSON Schema (draft 2020-12) of the configuration of the module, or
+            `null` if the module has no configuration. A member that names a tenant
+            secret has `"x-oathid-secret": true`. Its value is the name of a secret of
+            `/tenants/{tenant_id}/secrets`, never a secret value.
+
+            A member that gives an endpoint of the module has `"x-oathid-host": true`.
+            It is a member of the root `properties` with the type `string`. Its value
+            is an absolute URL with a host, or a host with an optional port. The host
+            of the value is the only host that the module can call for that tenant,
+            in addition to the declared hosts of the module. Outside the `dev` role, a
+            URL with the scheme `http` gets `400 validation_failed`.
+          example:
+            type: object
+            properties:
+              account_sid:
+                type: string
+              auth_token:
+                type: string
+                x-oathid-secret: true
+            required: [account_sid, auth_token]
+    ModuleList:
+      type: object
+      required: [data, next_cursor]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Module'
+        next_cursor:
+          $ref: '#/components/schemas/NextCursor'
+    TenantSecretWrite:
+      type: object
+      required: [value]
+      properties:
+        value:
+          type: string
+          writeOnly: true
+          maxLength: 8192
+          description: |
+            The secret value, a maximum of 8 KiB (8192 bytes of the UTF-8 value).
+            `maxLength` counts characters, thus it is the exact limit only for ASCII
+            text: a longer value in bytes gets `400 validation_failed` with the code
+            `too_long`. OathID encrypts the value with the master key and never returns
+            it.
+    TenantSecret:
+      type: object
+      description: A secret of the tenant, without its value.
+      required: [name, created_at, updated_at]
+      properties:
+        name:
+          type: string
+          pattern: '^[a-z][a-z0-9_.-]{0,62}$'
+          example: sms_api_token
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+          description: The time of the last change of the value.
+    TenantSecretList:
+      type: object
+      required: [data, next_cursor]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/TenantSecret'
+        next_cursor:
+          $ref: '#/components/schemas/NextCursor'
+    SigningKey:
+      type: object
+      required: [kid, alg, state, created_at, public_jwk]
+      properties:
+        kid:
+          type: string
+        alg:
+          type: string
+          enum: [RS256, ES256]
+        state:
+          type: string
+          enum: [next, current, previous, retired]
+        created_at:
+          type: string
+          format: date-time
+        activated_at:
+          type: [string, 'null']
+          format: date-time
+        public_jwk:
+          type: object
+          additionalProperties: true
+    SigningKeyList:
+      type: object
+      required: [data, next_cursor]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/SigningKey'
+        next_cursor:
+          $ref: '#/components/schemas/NextCursor'
+    EventType:
+      type: string
+      enum:
+        - oathid.identity.created
+        - oathid.identity.updated
+        - oathid.identity.deleted
+        - oathid.credential.added
+        - oathid.credential.removed
+        - oathid.session.created
+        - oathid.session.revoked
+        - oathid.flow.completed
+        - oathid.flow.failed
+        - oathid.risk.decision
+    WebhookCreate:
+      type: object
+      required: [url, event_types]
+      properties:
+        url:
+          type: string
+          format: uri
+        event_types:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/EventType'
+        enabled:
+          type: boolean
+          default: true
+        description:
+          type: string
+    WebhookUpdate:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+        event_types:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventType'
+        enabled:
+          type: boolean
+        description:
+          type: string
+    Webhook:
+      allOf:
+        - $ref: '#/components/schemas/WebhookCreate'
+        - type: object
+          required: [id, enabled, created_at, updated_at]
+          properties:
+            id:
+              type: string
+              example: whk_01JF6Z
+            created_at:
+              type: string
+              format: date-time
+            updated_at:
+              type: string
+              format: date-time
+    WebhookWithSecret:
+      allOf:
+        - $ref: '#/components/schemas/Webhook'
+        - type: object
+          required: [secret]
+          properties:
+            secret:
+              type: string
+              description: The Standard Webhooks secret, `whsec_` and Base64. Shown one time only.
+    WebhookList:
+      type: object
+      required: [data, next_cursor]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Webhook'
+        next_cursor:
+          $ref: '#/components/schemas/NextCursor'
+    AuditEvent:
+      type: object
+      required: [id, time, action, actor, target, cause_codes]
+      properties:
+        id:
+          type: string
+          example: aud_01JF70
+        time:
+          type: string
+          format: date-time
+        action:
+          type: string
+          example: identity.created
+        actor:
+          type: object
+          required: [type, id]
+          properties:
+            type:
+              type: string
+              enum: [api_key, identity, client, system, anonymous]
+            id:
+              type: [string, 'null']
+        target:
+          type: object
+          required: [type, id]
+          properties:
+            type:
+              type: string
+              example: identity
+            id:
+              type: [string, 'null']
+        cause_codes:
+          type: array
+          items:
+            type: string
+          example: [code_guessing]
+        details:
+          type: object
+          additionalProperties: true
+          description: Data of the action, without traits.
+        ip_address:
+          type: [string, 'null']
+        trace_id:
+          type: [string, 'null']
+    AuditEventList:
+      type: object
+      required: [data, next_cursor]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditEvent'
+        next_cursor:
+          $ref: '#/components/schemas/NextCursor'
+    Role:
+      type: string
+      enum: [owner, tenant_admin, support_agent, auditor]
+    ApiKey:
+      type: object
+      required: [id, name, role, tenant_ids, created_at]
+      properties:
+        id:
+          type: string
+          example: key_01JF6Y
+        name:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+        tenant_ids:
+          type: array
+          items:
+            type: string
+          description: The assigned tenants. Empty for `owner` and for access to all tenants.
+        created_at:
+          type: string
+          format: date-time
+        last_used_at:
+          type: [string, 'null']
+          format: date-time
+        revoked_at:
+          type: [string, 'null']
+          format: date-time
+    Principal:
+      type: object
+      description: The credential of a request to the Admin API.
+      required: [type, id, name, role, tenant_ids]
+      properties:
+        type:
+          type: string
+          enum: [api_key]
+          example: api_key
+          description: |
+            The type of the credential. A subsequent release adds the value `staff`
+            for the sign-in of a staff member. A client must accept an unknown value.
+        id:
+          type: string
+          description: The ID of the credential. For `api_key`, the ID of the API key.
+          example: key_01JF6Y
+        name:
+          type: string
+          example: Support desk
+        role:
+          $ref: '#/components/schemas/Role'
+        tenant_ids:
+          type: array
+          items:
+            type: string
+          description: The assigned tenants. Empty for `owner` and for access to all tenants.
+          example: [ten_01JF6P]
+    ApiKeyCreate:
+      type: object
+      required: [name, role]
+      properties:
+        name:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+        tenant_ids:
+          type: array
+          items:
+            type: string
+    ApiKeyWithSecret:
+      allOf:
+        - $ref: '#/components/schemas/ApiKey'
+        - type: object
+          required: [key]
+          properties:
+            key:
+              type: string
+              description: The API key, `oak_` and a secret. Shown one time only.
+    ApiKeyList:
+      type: object
+      required: [data, next_cursor]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApiKey'
+        next_cursor:
+          $ref: '#/components/schemas/NextCursor'

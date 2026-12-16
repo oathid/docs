@@ -27,6 +27,13 @@ versions = ["**"]
 # BEGIN versions (docsync generate writes this block. Do not change it by hand.)
 
 [[mounts]]
+source = "generated/latest"
+target = "content"
+[mounts.sites.matrix]
+languages = ["en"]
+versions = ["latest"]
+
+[[mounts]]
 source = "generated/v0.1"
 target = "content"
 [mounts.sites.matrix]
