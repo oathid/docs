@@ -10,6 +10,15 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-17
+
+### Added
+
+- Each release pushes the image of the sample app, `ghcr.io/oathid/sample-web`, and copies
+  it to Docker Hub as `docker.io/oathid/sample-web`, signed as the two UI images. The
+  image is for development only: it is the sample app of the quickstart stack of
+  `oathid/oathid`.
+
 ## [0.29.2] - 2026-12-17
 
 ### Fixed
@@ -505,7 +514,8 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
   light, dark and forced-colors modes.
 - Each package is one bundled ES module with one bundled declaration file.
 
-[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.29.2...HEAD
+[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.30.0...HEAD
+[0.30.0]: https://github.com/oathid/sdk-node/compare/v0.29.2...v0.30.0
 [0.29.2]: https://github.com/oathid/sdk-node/compare/v0.29.1...v0.29.2
 [0.29.1]: https://github.com/oathid/sdk-node/compare/v0.29.0...v0.29.1
 [0.29.0]: https://github.com/oathid/sdk-node/compare/v0.28.0...v0.29.0
