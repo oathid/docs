@@ -10,7 +10,9 @@
 // its server docs come from the newest release tag. From 1.0, a line vX.Y
 // comes from its newest tag. The docs never come from main. The SDK
 // docs come from the newest release tag of sdk-node, because the SDK has its
-// own version line (record 0018). It writes the copies without changes into
+// own version line (record 0018). The flags -oathid-ref and -sdk-node-ref
+// accept only these tags: each other ref stops the command before it copies
+// a file. It writes the copies without changes into
 // upstream/<version>/ and upstream/shared/, with a SOURCE file in each folder.
 // Then it runs generate.
 //
@@ -53,8 +55,8 @@ func run(args []string) error {
 		fs.StringVar(&p.version, "version", "", "the version of the docs: latest (the newest 0.x release), or a line vX.Y from 1.0")
 		fs.StringVar(&p.oathidDir, "oathid", "", "the checkout of oathid/oathid (default: ../oathid next to the root)")
 		fs.StringVar(&p.sdkNodeDir, "sdk-node", "", "the checkout of oathid/sdk-node (default: ../sdk-node next to the root)")
-		fs.StringVar(&p.oathidRef, "oathid-ref", "", "the git ref in oathid (default: origin/main for the newest version line, else the newest tag of the line)")
-		fs.StringVar(&p.sdkNodeRef, "sdk-node-ref", "", "the git ref in sdk-node (default: the newest release tag)")
+		fs.StringVar(&p.oathidRef, "oathid-ref", "", "the git ref in oathid: only the newest release tag of the version (the default), else the command stops")
+		fs.StringVar(&p.sdkNodeRef, "sdk-node-ref", "", "the git ref in sdk-node: only the newest release tag (the default), else the command stops")
 		fs.StringVar(&p.changelogRef, "changelog-ref", "", "the git ref of the changelogs (default: origin/main, else main)")
 	}
 	if err := fs.Parse(args); err != nil {

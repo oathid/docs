@@ -67,22 +67,22 @@ func pull(root string, o pullOptions) error {
 		"oathid":   or(o.oathidDir, filepath.Join(root, "..", "oathid")),
 		"sdk-node": or(o.sdkNodeDir, filepath.Join(root, "..", "sdk-node")),
 	}
-	refs := map[string]string{"oathid": o.oathidRef, "sdk-node": o.sdkNodeRef}
-	if refs["oathid"] == "" {
-		ref, err := serverRef(dirs["oathid"], o.version)
-		if err != nil {
-			return err
-		}
-		refs["oathid"] = ref
+	server, err := serverRef(dirs["oathid"], o.version)
+	if err != nil {
+		return err
 	}
-	if refs["sdk-node"] == "" {
-		tag, err := newestTag(dirs["sdk-node"], "v*")
-		if err != nil {
-			return err
-		}
-		refs["sdk-node"] = tag
+	sdk, err := newestTag(dirs["sdk-node"], "v*")
+	if err != nil {
+		return err
 	}
-	if err := copyFolder(root, o.version, dirs, refs, versionFiles); err != nil {
+	if err := requireNewest("-oathid-ref", o.oathidRef, server); err != nil {
+		return err
+	}
+	if err := requireNewest("-sdk-node-ref", o.sdkNodeRef, sdk); err != nil {
+		return err
+	}
+	refs := map[string]string{"oathid": server, "sdk-node": sdk}
+	if err := copyFolder(root, o.version, dirs, refs, versionFiles, true); err != nil {
 		return err
 	}
 	changelogRefs := map[string]string{}
@@ -96,11 +96,14 @@ func pull(root string, o pullOptions) error {
 		}
 		changelogRefs[key] = ref
 	}
-	return copyFolder(root, "shared", dirs, changelogRefs, sharedFiles)
+	return copyFolder(root, "shared", dirs, changelogRefs, sharedFiles, false)
 }
 
-// copyFolder writes upstream/<name>/ again from the given refs.
-func copyFolder(root, name string, dirs, refs map[string]string, patterns map[string][]string) error {
+// copyFolder writes upstream/<name>/ again from the given refs. If tags is
+// true, each ref is a release tag, and git resolves it only as
+// refs/tags/<ref>: a branch or a different ref with the same name cannot take
+// the place of the tag.
+func copyFolder(root, name string, dirs, refs map[string]string, patterns map[string][]string, tags bool) error {
 	out := filepath.Join(root, "upstream", name)
 	if err := os.RemoveAll(out); err != nil {
 		return err
@@ -108,7 +111,11 @@ func copyFolder(root, name string, dirs, refs map[string]string, patterns map[st
 	var sf sourceFile
 	for _, key := range repoKeys {
 		dir := dirs[key]
-		commit, err := revParse(dir, refs[key])
+		ref := refs[key]
+		if tags {
+			ref = "refs/tags/" + ref
+		}
+		commit, err := revParse(dir, ref)
 		if err != nil {
 			return fmt.Errorf("%s: cannot find ref %q: %w", dir, refs[key], err)
 		}
@@ -190,6 +197,17 @@ func serverRef(dir, version string) (string, error) {
 	return newestTag(dir, version+".*")
 }
 
+// requireNewest accepts the ref of a flag only if it is empty or the newest
+// release tag of the version. The docs of a version never come from main or
+// from an earlier tag, because then the site gives text that has no release,
+// or text that a release replaced.
+func requireNewest(flag, given, newest string) error {
+	if given == "" || given == newest {
+		return nil
+	}
+	return fmt.Errorf("%s %s is not the newest release tag %s: the docs of a version come only from its newest release tag. Remove the flag, or give %s", flag, given, newest, newest)
+}
+
 var releaseTag = regexp.MustCompile(`^v\d+\.\d+\.\d+$`)
 
 // newestTag gives the newest release tag vX.Y.Z that matches a git pattern,
@@ -204,7 +222,7 @@ func newestTag(dir, pattern string) (string, error) {
 			return tag, nil
 		}
 	}
-	return "", fmt.Errorf("%s has no release tag that matches %s: give the ref with -oathid-ref or -sdk-node-ref", dir, pattern)
+	return "", fmt.Errorf("%s has no release tag that matches %s: fetch the tags of the checkout (git fetch --tags), or make sure that the version has a release", dir, pattern)
 }
 
 func listFiles(dir, commit string, patterns []string) ([]string, error) {
