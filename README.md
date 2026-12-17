@@ -65,9 +65,10 @@ from the OpenAPI documents, thus hand edits are not necessary.
 | `oathid/sdk-node`: `packages/*/README.md` | The pages of the packages |
 | `CHANGELOG.md` of the two repositories | The release notes |
 
-The workflow "Docs sync" (`.github/workflows/sync.yml`) copies the sources each hour.
-To copy them by hand, clone `oathid/oathid` and `oathid/sdk-node` next to this
-repository. Then run this command:
+The workflow "Docs sync" (`.github/workflows/sync.yml`) copies the sources after each
+release, and one time each day ("Versions of the docs" tells how). To copy them by
+hand, clone `oathid/oathid` and `oathid/sdk-node` next to this repository. Then run
+this command:
 
 ```bash
 scripts/sync.sh -version latest
@@ -117,10 +118,11 @@ At this time, the tools have only the 0.x part. From the first 1.0 release,
 stops with it. Then the maintainers change the site to the 1.0 rules: they copy each line with
 `scripts/sync.sh -version vX.Y`, and remove `upstream/latest`.
 
-The workflow "Docs sync" runs each hour, and a `repository_dispatch` of the type
-`oathid-release` also starts it. If the copy is different from `main`, the workflow
-pushes the branch `docs/sync-latest` and opens a pull request with auto-merge. CI does
-the checks, and the merge deploys the site. The workflow uses the GitHub App of the
+The release workflows of `oathid/oathid` and `oathid/sdk-node` start the workflow "Docs
+sync" with a `repository_dispatch` of the type `oathid-release` or `sdk-node-release`.
+A schedule also starts it each day, as a fallback for a missed dispatch. If the copy
+is different from `main`, the workflow pushes the branch `docs/sync-latest` and opens
+a pull request with auto-merge. CI does the checks, and the merge deploys the site. The workflow uses the GitHub App of the
 project, because a pull request of `GITHUB_TOKEN` starts no CI. Without the app, the
 workflow gives a notice and does nothing.
 

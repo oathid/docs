@@ -1,5 +1,5 @@
-# Docs sync (owner ruling of 2026-12-16). Each hour, the workflow copies the docs of
-# the newest release of oathid/oathid into the version latest of the site
+# Docs sync (owner ruling of 2026-12-16). The workflow copies the docs of the newest
+# release of oathid/oathid into the version latest of the site
 # (scripts/sync.sh -version latest). The copy also gets the newest release of
 # oathid/sdk-node and the changelogs of main. If the copy is different from main, the
 # workflow pushes the branch docs/sync-latest, opens a pull request and turns on
@@ -16,17 +16,21 @@
 # the site changes to one version for each minor line (README, "Versions of the
 # docs").
 #
-# A repository_dispatch of the type oathid-release also starts the sync, for a
-# release workflow that sends one.
+# The release workflows start the sync: oathid/oathid sends a repository_dispatch of
+# the type oathid-release, and oathid/sdk-node sends one of the type
+# sdk-node-release. GitHub can start a scheduled workflow late, or not at all, when
+# the load is high. Thus the schedule (each day) is only a fallback for a missed
+# dispatch. The sync finds the newest releases itself and does not read the payload
+# of the dispatch.
 
 name: Docs sync
 
 on:
   schedule:
-    - cron: "41 * * * *"
+    - cron: "41 4 * * *"
   workflow_dispatch:
   repository_dispatch:
-    types: [oathid-release]
+    types: [oathid-release, sdk-node-release]
 
 permissions:
   contents: read
