@@ -10,6 +10,14 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
 
 ## [Unreleased]
 
+## [0.29.2] - 2026-12-17
+
+### Fixed
+
+- Admin app: the page of a new tenant accepts an internationalized domain, for example
+  `bücher.example`. The server converts the domain to its ASCII form and examines it. A
+  domain that the server refuses shows its error at the field.
+
 ## [0.29.1] - 2026-12-16
 
 ### Fixed
@@ -497,7 +505,8 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
   light, dark and forced-colors modes.
 - Each package is one bundled ES module with one bundled declaration file.
 
-[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.29.1...HEAD
+[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.29.2...HEAD
+[0.29.2]: https://github.com/oathid/sdk-node/compare/v0.29.1...v0.29.2
 [0.29.1]: https://github.com/oathid/sdk-node/compare/v0.29.0...v0.29.1
 [0.29.0]: https://github.com/oathid/sdk-node/compare/v0.28.0...v0.29.0
 [0.28.0]: https://github.com/oathid/sdk-node/compare/v0.27.0...v0.28.0
