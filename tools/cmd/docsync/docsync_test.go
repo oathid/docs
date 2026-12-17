@@ -307,13 +307,13 @@ func TestServerRef(t *testing.T) {
 	}
 	git("-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "x")
 	for _, tag := range []string{"v0.1.0", "v0.2.0", "v0.10.0", "v0.10.1-rc.1"} {
-		git("tag", tag)
+		git("-c", "tag.gpgSign=false", "tag", tag)
 	}
 	if ref, err := serverRef(dir, "latest"); err != nil || ref != "v0.10.0" {
 		t.Errorf("serverRef(latest) = %q, %v, want v0.10.0", ref, err)
 	}
 	for _, tag := range []string{"v1.0.0", "v1.1.0", "v1.1.2"} {
-		git("tag", tag)
+		git("-c", "tag.gpgSign=false", "tag", tag)
 	}
 	if _, err := serverRef(dir, "latest"); err == nil || !strings.Contains(err.Error(), "one version for each minor line") {
 		t.Errorf("serverRef(latest) after 1.0 gave no error: %v", err)
@@ -323,6 +323,129 @@ func TestServerRef(t *testing.T) {
 	}
 	if isVersion("v1") || isVersion("main") || !isVersion("latest") || !isVersion("v1.0") {
 		t.Error("isVersion accepts an incorrect name")
+	}
+}
+
+// tagRepo makes a git repository in a temporary folder, with one commit of
+// the given files on the branch main, and the given tags on that commit.
+func tagRepo(t *testing.T, files map[string]string, tags ...string) string {
+	t.Helper()
+	dir := t.TempDir()
+	git := func(args ...string) {
+		t.Helper()
+		if _, err := gitOutput(dir, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	git("init", "-q", "-b", "main")
+	if top, err := gitOutput(dir, "rev-parse", "--show-toplevel"); err != nil || !strings.HasSuffix(strings.TrimSpace(string(top)), filepath.Base(dir)) {
+		t.Fatalf("git does not operate in the temporary folder: %q, %v", top, err)
+	}
+	for name, text := range files {
+		target := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(target, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	git("add", "-A")
+	git("-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "x")
+	for _, tag := range tags {
+		git("-c", "tag.gpgSign=false", "tag", tag)
+	}
+	return dir
+}
+
+// TestPullAcceptsOnlyNewestTags shows that pull refuses a ref flag that is not
+// the newest release tag of the version, and copies nothing then.
+func TestPullAcceptsOnlyNewestTags(t *testing.T) {
+	isolateGit(t)
+	server := tagRepo(t, map[string]string{"docs/how-to/a.md": "# A\n", "CHANGELOG.md": "# Changelog\n"},
+		"v0.1.0", "v0.2.0", "v0.3.0-rc.1")
+	sdk := tagRepo(t, map[string]string{"packages/flow/README.md": "# Flow\n", "CHANGELOG.md": "# Changelog\n"},
+		"v0.4.0", "v0.5.0")
+	for _, tc := range []struct {
+		name      string
+		version   string
+		server    string
+		serverRef string
+		sdkRef    string
+		want      string
+	}{
+		{"server main", "latest", server, "main", "", "-oathid-ref main is not the newest release tag v0.2.0"},
+		{"server earlier tag", "latest", server, "v0.1.0", "", "-oathid-ref v0.1.0 is not the newest release tag v0.2.0"},
+		{"server prerelease", "latest", server, "v0.3.0-rc.1", "", "-oathid-ref v0.3.0-rc.1 is not the newest release tag v0.2.0"},
+		{"sdk main", "latest", server, "", "main", "-sdk-node-ref main is not the newest release tag v0.5.0"},
+		{"sdk earlier tag", "latest", server, "v0.2.0", "v0.4.0", "-sdk-node-ref v0.4.0 is not the newest release tag v0.5.0"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			err := pull(root, pullOptions{version: tc.version, oathidDir: tc.server, sdkNodeDir: sdk, oathidRef: tc.serverRef, sdkNodeRef: tc.sdkRef})
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("pull = %v, want an error with %q", err, tc.want)
+			}
+			if _, err := os.Stat(filepath.Join(root, "upstream")); err == nil {
+				t.Error("pull wrote upstream/ after the error")
+			}
+		})
+	}
+
+	// From 1.0, the same rule applies to the newest tag of the line.
+	line := tagRepo(t, map[string]string{"docs/how-to/a.md": "# A\n", "CHANGELOG.md": "# Changelog\n"},
+		"v1.0.0", "v1.0.1", "v1.1.0")
+	root := t.TempDir()
+	if err := pull(root, pullOptions{version: "v1.0", oathidDir: line, sdkNodeDir: sdk, oathidRef: "v1.0.0"}); err == nil ||
+		!strings.Contains(err.Error(), "-oathid-ref v1.0.0 is not the newest release tag v1.0.1") {
+		t.Errorf("pull(v1.0, v1.0.0) = %v, want the error of the newest tag v1.0.1", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "upstream")); err == nil {
+		t.Error("pull(v1.0, v1.0.0) wrote upstream/ after the error")
+	}
+	if err := pull(root, pullOptions{version: "v1.0", oathidDir: line, sdkNodeDir: sdk, oathidRef: "v1.0.1"}); err != nil {
+		t.Errorf("pull(v1.0, v1.0.1) = %v, want no error", err)
+	}
+
+	// The newest tags, given or not, copy the docs from these tags.
+	for _, refs := range [][2]string{{"", ""}, {"v0.2.0", "v0.5.0"}} {
+		root := t.TempDir()
+		if err := pull(root, pullOptions{version: "latest", oathidDir: server, sdkNodeDir: sdk, oathidRef: refs[0], sdkNodeRef: refs[1]}); err != nil {
+			t.Fatalf("pull(latest, %q, %q) = %v", refs[0], refs[1], err)
+		}
+		data, err := os.ReadFile(filepath.Join(root, "upstream", "latest", "SOURCE"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(data), "ref: v0.2.0") || !strings.Contains(string(data), "ref: v0.5.0") {
+			t.Errorf("upstream/latest/SOURCE does not give the newest tags:\n%s", data)
+		}
+	}
+
+	// A ref outside refs/tags with the name of the tag does not take the place
+	// of the tag. Git resolves refs/v0.2.0 before refs/tags/v0.2.0.
+	tagCommit, err := revParse(server, "refs/tags/v0.2.0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{
+		{"-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "y"},
+		{"update-ref", "refs/v0.2.0", "HEAD"},
+	} {
+		if _, err := gitOutput(server, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	root = t.TempDir()
+	if err := pull(root, pullOptions{version: "latest", oathidDir: server, sdkNodeDir: sdk}); err != nil {
+		t.Fatalf("pull(latest) with refs/v0.2.0 = %v", err)
+	}
+	data, err := os.ReadFile(filepath.Join(root, "upstream", "latest", "SOURCE"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), "commit: "+tagCommit) {
+		t.Errorf("upstream/latest/SOURCE does not give the commit %s of the tag v0.2.0:\n%s", tagCommit, data)
 	}
 }
 

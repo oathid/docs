@@ -53,5 +53,10 @@ The format obeys [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
 - The dark mode: the code token "error" had a light background, with a contrast of
   2.19:1. The dark mode removes that background.
 - The 404 page had no link to the other pages. It has a link to the start page.
+- `docsync pull`: the flags `-oathid-ref` and `-sdk-node-ref` accept only the newest
+  release tag of the version. Each other ref, for example `main`, stops the command
+  before it copies a file. Before, such a ref put docs that have no release into the
+  site. The copy also resolves each release tag only as `refs/tags/<tag>`, thus a
+  different ref with the same name cannot take the place of the tag.
 
 [Unreleased]: https://github.com/oathid/docs/commits/main
