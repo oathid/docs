@@ -10,7 +10,7 @@ sources:
     - key: sdk-node
       repository: oathid/sdk-node
       ref: origin/main
-      commit: aae2775c4ef69c51a6f068a60f65743c0d66f5f7
+      commit: 68e833defc33022cf9add8740091f20ac399f1fa
       license: Apache-2.0
       files:
         - CHANGELOG.md
