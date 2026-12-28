@@ -3,8 +3,8 @@ module github.com/oathid/docs/tools
 go 1.27.4
 
 require (
-	github.com/chromedp/cdproto v0.161.6
-	github.com/chromedp/chromedp v0.24.8
+	github.com/chromedp/cdproto v0.162.7
+	github.com/chromedp/chromedp v0.24.9
 	go.yaml.in/yaml/v3 v3.0.6
 )
 
